@@ -1,0 +1,18 @@
+name: Glizzies
+version: '${version}'
+main: net.mahoynoy.glizzies.GlizziesPlugin
+api-version: '26.3'
+description: Adds craftable, edible glizzies to your Paper server.
+author: MahoyNoy
+commands:
+  glizzy:
+    description: Get a glizzy or give glizzies to another player.
+    usage: /glizzy [give <player> [amount]]
+    permission: glizzies.get
+permissions:
+  glizzies.get:
+    description: Allows a player to get a glizzy.
+    default: true
+  glizzies.give:
+    description: Allows giving glizzies to other players.
+    default: op

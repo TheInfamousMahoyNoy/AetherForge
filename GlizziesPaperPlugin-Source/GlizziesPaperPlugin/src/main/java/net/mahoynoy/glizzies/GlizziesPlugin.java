@@ -17,6 +17,12 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.weather.LightningStrikeEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementProgress;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -31,6 +37,8 @@ import java.util.UUID;
 
 public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey variantKey;
+    private NamespacedKey kindKey;
+    private NamespacedKey armorPieceKey;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Glizzy Collection";
 
     private enum Variant {
@@ -77,9 +85,12 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         variantKey = new NamespacedKey(this, "variant");
+        kindKey = new NamespacedKey(this, "item_kind");
+        armorPieceKey = new NamespacedKey(this, "armor_piece");
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
         registerRecipes();
+        registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");
     }
 
@@ -93,6 +104,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         saveConfig();
         p.sendTitle(v.color + "RECIPE DISCOVERED", ChatColor.YELLOW + v.name, 10, 60, 15);
         p.sendMessage(ChatColor.GOLD + "The Grillmaster's journal reveals a new recipe: " + v.color + v.name);
+        discoverRecipes(p, v);
+        awardAdvancement(p, "recipes/" + v.key);
     }
     private int count(Player p, String key) { return getConfig().getInt(path(p, "progress." + key), 0); }
     private void increment(Player p, String key, int amount) { getConfig().set(path(p, "progress." + key), count(p,key)+amount); saveConfig(); }
@@ -106,34 +119,118 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
                 ChatColor.GRAY + "Eat to unleash its power."));
         meta.setItemModel(new NamespacedKey("glizzies", v.key));
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, v.key);
+        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "glizzy");
         item.setItemMeta(meta);
         return item;
     }
 
+    private ItemStack createArmor(Variant v, String piece, int amount) {
+        Material material = switch (piece) {
+            case "helmet" -> Material.NETHERITE_HELMET;
+            case "chestplate" -> Material.NETHERITE_CHESTPLATE;
+            case "leggings" -> Material.NETHERITE_LEGGINGS;
+            default -> Material.NETHERITE_BOOTS;
+        };
+        ItemStack item = new ItemStack(material, amount);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(v.color + "" + ChatColor.BOLD + v.name + " " + piece);
+        meta.setLore(List.of(ChatColor.GRAY + "Armor forged from a legendary " + v.name + ".",
+                ChatColor.GOLD + "Grillmaster's armor", ChatColor.YELLOW + "Variant: " + v.name));
+        meta.setItemModel(new NamespacedKey("glizzies", v.key + "_" + piece));
+        meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, v.key);
+        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
+        meta.getPersistentDataContainer().set(armorPieceKey, PersistentDataType.STRING, piece);
+        meta.addEnchant(Enchantment.PROTECTION, 6, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 5, true);
+        meta.addEnchant(Enchantment.MENDING, 1, true);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private NamespacedKey foodRecipeKey(Variant v) { return new NamespacedKey(this, "recipe_" + v.key); }
+    private NamespacedKey armorRecipeKey(Variant v, String piece) { return new NamespacedKey(this, "armor_" + v.key + "_" + piece); }
+
     private void registerRecipes() {
         for (Variant v : Variant.values()) {
-            ShapedRecipe r = new ShapedRecipe(new NamespacedKey(this, "recipe_" + v.key), createGlizzy(v, 1));
-            r.shape(" B ", " P ", " I ");
-            r.setIngredient('B', Material.BREAD);
-            r.setIngredient('P', Material.COOKED_PORKCHOP);
-            r.setIngredient('I', v.ingredient);
-            Bukkit.addRecipe(r);
+            ShapedRecipe food = new ShapedRecipe(foodRecipeKey(v), createGlizzy(v, 1));
+            food.shape(" B ", " P ", " I ");
+            food.setIngredient('B', Material.BREAD);
+            food.setIngredient('P', Material.COOKED_PORKCHOP);
+            food.setIngredient('I', v.ingredient);
+            Bukkit.addRecipe(food);
+            RecipeChoice.ExactChoice choice = new RecipeChoice.ExactChoice(createGlizzy(v, 1));
+            registerArmorRecipe(v, "helmet", new String[]{"GGG", "G G"}, choice);
+            registerArmorRecipe(v, "chestplate", new String[]{"G G", "GGG", "GGG"}, choice);
+            registerArmorRecipe(v, "leggings", new String[]{"GGG", "G G", "G G"}, choice);
+            registerArmorRecipe(v, "boots", new String[]{"G G", "G G"}, choice);
         }
     }
 
-    @EventHandler public void onCraft(CraftItemEvent e) {
-        ItemStack result = e.getRecipe().getResult();
-        if (!result.hasItemMeta()) return;
+    private void registerArmorRecipe(Variant v, String piece, String[] shape, RecipeChoice.ExactChoice choice) {
+        ShapedRecipe recipe = new ShapedRecipe(armorRecipeKey(v, piece), createArmor(v, piece, 1));
+        recipe.shape(shape);
+        recipe.setIngredient('G', choice);
+        Bukkit.addRecipe(recipe);
+    }
+
+    private void discoverRecipes(Player p, Variant v) {
+        p.discoverRecipe(foodRecipeKey(v));
+        for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) p.discoverRecipe(armorRecipeKey(v, piece));
+    }
+
+    private void registerAdvancements() {
+        loadAdvancement(new NamespacedKey(this, "grillmaster"), "The Lost Grillmaster", "Begin the hunt for legendary Glizzies.", "minecraft:knowledge_book");
+        for (Variant v : Variant.values()) loadAdvancement(new NamespacedKey(this, "recipes/" + v.key),
+                "Recipe Recovered: " + v.name, "Unlock the " + v.name + " recipe.", "minecraft:cooked_porkchop");
+        loadAdvancement(new NamespacedKey(this, "grand_grillmaster"), "Grand Grillmaster", "Unlock all six Glizzy recipes.", "minecraft:nether_star");
+    }
+
+    private void loadAdvancement(NamespacedKey key, String title, String description, String icon) {
+        String json = "{\"display\":{\"icon\":{\"id\":\"" + icon + "\"},\"title\":{\"text\":\"" + title + "\"},\"description\":{\"text\":\"" + description + "\"},\"frame\":\"task\",\"show_toast\":true,\"announce_to_chat\":false},\"criteria\":{\"unlocked\":{\"trigger\":\"minecraft:impossible\"}}}";
+        try { Bukkit.getUnsafe().loadAdvancement(key, json); }
+        catch (IllegalArgumentException ex) { getLogger().warning("Could not load advancement " + key + ": " + ex.getMessage()); }
+    }
+
+    private void awardAdvancement(Player p, String key) {
+        Advancement advancement = Bukkit.getAdvancement(new NamespacedKey(this, key));
+        if (advancement == null) return;
+        AdvancementProgress progress = p.getAdvancementProgress(advancement);
+        for (String criterion : progress.getRemainingCriteria()) progress.awardCriteria(criterion);
+    }
+
+    private Variant variantFromResult(ItemStack result) {
+        if (result == null || !result.hasItemMeta()) return null;
         String key = result.getItemMeta().getPersistentDataContainer().get(variantKey, PersistentDataType.STRING);
-        Variant v = key == null ? null : Variant.byKey(key);
+        return key == null ? null : Variant.byKey(key);
+    }
+
+    @EventHandler public void onPrepareCraft(PrepareItemCraftEvent e) {
+        if (!(e.getView().getPlayer() instanceof Player p)) return;
+        Variant v = variantFromResult(e.getInventory().getResult());
+        if (v != null && !unlocked(p, v)) e.getInventory().setResult(null);
+    }
+
+    @EventHandler public void onCraft(CraftItemEvent e) {
+        Variant v = variantFromResult(e.getRecipe().getResult());
         if (v == null) return;
         if (!(e.getWhoClicked() instanceof Player p) || !unlocked(p, v)) {
             e.setCancelled(true);
             if (e.getWhoClicked() instanceof Player p) p.sendMessage(ChatColor.RED + "That recipe is still locked. Check /glizzy journal.");
             return;
         }
-        increment((Player)e.getWhoClicked(), "crafted." + v.key, 1);
-        checkCosmic((Player)e.getWhoClicked());
+        String kind = e.getRecipe().getResult().getItemMeta().getPersistentDataContainer().get(kindKey, PersistentDataType.STRING);
+        if ("glizzy".equals(kind)) {
+            increment(p, "crafted." + v.key, 1);
+            awardAdvancement(p, "recipes/" + v.key);
+            checkCosmic(p);
+        }
+    }
+
+    @EventHandler public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        for (Variant v : Variant.values()) if (unlocked(p, v)) discoverRecipes(p, v);
+        awardAdvancement(p, "grillmaster");
+        if (unlocked(p, Variant.COSMIC)) awardAdvancement(p, "grand_grillmaster");
     }
 
     @EventHandler public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
@@ -198,7 +295,10 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
                 && unlocked(p,Variant.ELECTRIC) && unlocked(p,Variant.INFERNO)
                 && count(p,"crafted.classic")>0 && count(p,"crafted.spicy")>0
                 && count(p,"crafted.frost")>0 && count(p,"crafted.electric")>0
-                && count(p,"crafted.inferno")>0) unlock(p,Variant.COSMIC);
+                && count(p,"crafted.inferno")>0) {
+            unlock(p, Variant.COSMIC);
+            if (unlocked(p, Variant.COSMIC)) awardAdvancement(p, "grand_grillmaster");
+        }
     }
 
     private void openMenu(Player p) {

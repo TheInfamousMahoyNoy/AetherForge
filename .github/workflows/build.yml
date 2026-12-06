@@ -10,13 +10,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: glizzies-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Compile Paper plugin
+    name: Build Paper 26.3 plugin
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Java 25
@@ -29,9 +32,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Glizzies
+      - name: Compile and package
         working-directory: GlizziesPaperPlugin-Source/GlizziesPaperPlugin
-        run: gradle clean build
+        run: gradle --no-daemon clean build
 
       - name: Upload plugin JAR
         uses: actions/upload-artifact@v4

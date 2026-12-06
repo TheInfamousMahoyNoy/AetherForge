@@ -132,10 +132,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
             if (e.getWhoClicked() instanceof Player p) p.sendMessage(ChatColor.RED + "That recipe is still locked. Check /glizzy journal.");
             return;
         }
-        if (v != Variant.CLASSIC) {
-            increment((Player)e.getWhoClicked(), "crafted." + v.key, 1);
-            checkCosmic((Player)e.getWhoClicked());
-        }
+        increment((Player)e.getWhoClicked(), "crafted." + v.key, 1);
+        checkCosmic((Player)e.getWhoClicked());
     }
 
     @EventHandler public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
@@ -198,7 +196,9 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         if (getConfig().getBoolean(path(p,"dragon"),false)
                 && unlocked(p,Variant.SPICY) && unlocked(p,Variant.FROST)
                 && unlocked(p,Variant.ELECTRIC) && unlocked(p,Variant.INFERNO)
-                && count(p,"crafted.classic")>0) unlock(p,Variant.COSMIC);
+                && count(p,"crafted.classic")>0 && count(p,"crafted.spicy")>0
+                && count(p,"crafted.frost")>0 && count(p,"crafted.electric")>0
+                && count(p,"crafted.inferno")>0) unlock(p,Variant.COSMIC);
     }
 
     private void openMenu(Player p) {

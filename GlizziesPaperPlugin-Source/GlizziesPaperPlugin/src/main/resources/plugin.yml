@@ -2,17 +2,13 @@ name: Glizzies
 version: '${version}'
 main: net.mahoynoy.glizzies.GlizziesPlugin
 api-version: '26.3'
-description: Adds six craftable, overpowered glizzy variants to your Paper server.
+description: The Lost Grillmaster — six legendary Glizzies, recipes, powers, and quests.
 author: MahoyNoy
 commands:
   glizzy:
-    description: Get one of six powerful glizzies.
-    usage: /glizzy [variant] [amount] or /glizzy give <player> <variant> [amount]
-    permission: glizzies.get
+    description: Open the Glizzy collection and quest journal.
+    usage: /glizzy [menu|journal|give <variant> [amount]]
 permissions:
-  glizzies.get:
-    description: Allows a player to get glizzies.
-    default: true
-  glizzies.give:
-    description: Allows giving glizzies to other players.
+  glizzies.admin:
+    description: Allows admin Glizzy item grants.
     default: op

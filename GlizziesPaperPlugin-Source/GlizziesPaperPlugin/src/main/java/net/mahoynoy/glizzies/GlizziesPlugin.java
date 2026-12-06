@@ -26,6 +26,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -137,6 +138,15 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         meta.setLore(List.of(ChatColor.GRAY + "Armor forged from a legendary " + v.name + ".",
                 ChatColor.GOLD + "Grillmaster's armor", ChatColor.YELLOW + "Variant: " + v.name));
         meta.setItemModel(new NamespacedKey("glizzies", v.key + "_" + piece));
+        var equippable = meta.getEquippable();
+        equippable.setSlot(switch (piece) {
+            case "helmet" -> EquipmentSlot.HEAD;
+            case "chestplate" -> EquipmentSlot.CHEST;
+            case "leggings" -> EquipmentSlot.LEGS;
+            default -> EquipmentSlot.FEET;
+        });
+        equippable.setModel(new NamespacedKey("glizzies", v.key));
+        meta.setEquippable(equippable);
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, v.key);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
         meta.getPersistentDataContainer().set(armorPieceKey, PersistentDataType.STRING, piece);

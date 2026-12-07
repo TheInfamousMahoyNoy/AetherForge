@@ -26,6 +26,9 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import net.kyori.adventure.key.Key;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
@@ -138,15 +141,12 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         meta.setLore(List.of(ChatColor.GRAY + "Armor forged from a legendary " + v.name + ".",
                 ChatColor.GOLD + "Grillmaster's armor", ChatColor.YELLOW + "Variant: " + v.name));
         meta.setItemModel(new NamespacedKey("glizzies", v.key + "_" + piece));
-        var equippable = meta.getEquippable();
-        equippable.setSlot(switch (piece) {
+        EquipmentSlot armorSlot = switch (piece) {
             case "helmet" -> EquipmentSlot.HEAD;
             case "chestplate" -> EquipmentSlot.CHEST;
             case "leggings" -> EquipmentSlot.LEGS;
             default -> EquipmentSlot.FEET;
-        });
-        equippable.setModel(new NamespacedKey("glizzies", v.key));
-        meta.setEquippable(equippable);
+        };
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, v.key);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
         meta.getPersistentDataContainer().set(armorPieceKey, PersistentDataType.STRING, piece);
@@ -154,6 +154,14 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
         item.setItemMeta(meta);
+
+        // Set the actual minecraft:equippable component explicitly.
+        // This is the same asset_id used by the working /give test:
+        // minecraft:equippable={slot:"head",asset_id:"glizzies:classic"}
+        item.setData(DataComponentTypes.EQUIPPABLE,
+                Equippable.equippable(armorSlot)
+                        .assetId(Key.key("glizzies", v.key))
+                        .build());
         return item;
     }
 

@@ -1,0 +1,263 @@
+package net.mahoynoy.glizzies;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Monster;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
+
+import java.util.List;
+import java.util.Locale;
+
+public final class GlizzyAbilityManager implements Listener {
+    private static final String[] VARIANTS = {"classic", "spicy", "frost", "electric", "inferno", "cosmic"};
+    private static final String[] NAMES = {"Second Wind", "Rage Mode", "Absolute Zero", "Chain Reaction", "Hellfire", "Gravity Collapse"};
+    private static final String[] DESCRIPTIONS = {
+            "Restore yourself and nearby allies, then gain a defensive surge.",
+            "Enter a berserker state and empower your next moments of combat.",
+            "Freeze nearby monsters and slow their advance.",
+            "Unleash lightning that jumps between nearby monsters.",
+            "Detonate a ring of hellfire around you.",
+            "Drag nearby monsters inward, suspend them, and release a cosmic burst."
+    };
+    private static final int[] COOLDOWNS = {45, 60, 45, 35, 60, 90};
+    private static final int[] XP_THRESHOLDS = {0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700};
+
+    private final JavaPlugin plugin;
+    private final NamespacedKey variantKey;
+
+    public GlizzyAbilityManager(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.variantKey = new NamespacedKey(plugin, "variant");
+    }
+
+    @EventHandler
+    public void onAbilityUse(PlayerInteractEvent event) {
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+        Player player = event.getPlayer();
+        if (!player.isSneaking()) return;
+        ItemStack item = event.getItem();
+        if (item == null || !item.hasItemMeta()) return;
+        String variant = item.getItemMeta().getPersistentDataContainer()
+                .get(variantKey, PersistentDataType.STRING);
+        int index = indexOf(variant);
+        if (index < 0) return;
+
+        event.setCancelled(true);
+        long now = System.currentTimeMillis();
+        long readyAt = plugin.getConfig().getLong(path(player, "abilityCooldowns." + variant), 0L);
+        if (readyAt > now) {
+            long seconds = Math.max(1, (readyAt - now + 999) / 1000);
+            player.sendActionBar(Component.text(ChatColor.RED + NAMES[index] + " ready in " + seconds + "s"));
+            return;
+        }
+
+        int level = masteryLevel(player, variant);
+        int cooldown = Math.max(10, (int) Math.ceil(COOLDOWNS[index] * (1.0 - (level - 1) * 0.015)));
+        plugin.getConfig().set(path(player, "abilityCooldowns." + variant), now + cooldown * 1000L);
+        cast(player, index, level);
+        addMasteryXp(player, variant, 20, "used " + NAMES[index]);
+        player.sendActionBar(Component.text(ChatColor.GOLD + NAMES[index] + ChatColor.GRAY + " • " + cooldown + "s cooldown"));
+        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.65f, 1.35f);
+        plugin.saveConfig();
+    }
+
+    private void cast(Player player, int index, int level) {
+        Location center = player.getLocation();
+        double power = 1.0 + (level - 1) * 0.06;
+        switch (index) {
+            case 0 -> {
+                double heal = Math.min(player.getMaxHealth() - player.getHealth(), 4.0 + level * 0.5);
+                player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + heal));
+                player.setFoodLevel(Math.min(20, player.getFoodLevel() + 6));
+                player.setSaturation(Math.min(20f, player.getSaturation() + 4f));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100 + level * 10, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 100 + level * 10, 0, true, true, true));
+                for (Entity entity : player.getNearbyEntities(5, 3, 5)) {
+                    if (entity instanceof Player ally && ally != player) {
+                        ally.setHealth(Math.min(ally.getMaxHealth(), ally.getHealth() + 4.0));
+                        ally.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 0, true, true, true));
+                    }
+                }
+                center.getWorld().spawnParticle(Particle.HEART, center.add(0, 1, 0), 18, 1.5, 1, 1.5, 0.05);
+            }
+            case 1 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 160 + level * 15, Math.min(4, 1 + level / 4), true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 160 + level * 15, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 160 + level * 15, 0, true, true, true));
+                damageMonsters(player, 4.5 * power, 4.5, Particle.FLAME, false);
+                center.getWorld().spawnParticle(Particle.FLAME, center, 45, 1.4, 0.8, 1.4, 0.08);
+            }
+            case 2 -> {
+                int frozen = 0;
+                for (Entity entity : player.getNearbyEntities(7 + level * 0.2, 5, 7 + level * 0.2)) {
+                    if (entity instanceof Monster monster) {
+                        monster.setFreezeTicks(Math.max(monster.getFreezeTicks(), 100 + level * 15));
+                        monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100 + level * 12, 2, true, true, true));
+                        frozen++;
+                    }
+                }
+                center.getWorld().spawnParticle(Particle.SNOWFLAKE, center, 65, 3.5, 1.5, 3.5, 0.04);
+                player.sendMessage(ChatColor.AQUA + "Absolute Zero froze " + frozen + " nearby monsters.");
+            }
+            case 3 -> {
+                int hits = damageMonsters(player, 5.0 * power, 8.0, Particle.ELECTRIC_SPARK, true);
+                center.getWorld().strikeLightningEffect(center);
+                player.sendMessage(ChatColor.YELLOW + "Chain Reaction struck " + hits + " nearby monsters.");
+            }
+            case 4 -> {
+                int hits = damageMonsters(player, 7.0 * power, 6.0, Particle.FLAME, false);
+                for (Entity entity : player.getNearbyEntities(6, 3, 6)) {
+                    if (entity instanceof Monster monster) monster.setFireTicks(Math.max(monster.getFireTicks(), 80 + level * 10));
+                }
+                center.getWorld().spawnParticle(Particle.LAVA, center, 45, 3.5, 0.6, 3.5, 0.1);
+                center.getWorld().createExplosion(center, 0.0f, false, false, player);
+                player.sendMessage(ChatColor.RED + "Hellfire scorched " + hits + " nearby monsters.");
+            }
+            case 5 -> {
+                int pulled = 0;
+                for (Entity entity : player.getNearbyEntities(10, 7, 10)) {
+                    if (!(entity instanceof Monster monster)) continue;
+                    Vector toward = center.toVector().subtract(monster.getLocation().toVector());
+                    if (toward.lengthSquared() > 0.01) {
+                        toward.normalize().multiply(0.75 + level * 0.035).setY(0.45 + level * 0.015);
+                        monster.setVelocity(toward);
+                    }
+                    monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 50, 0, true, false, true));
+                    monster.damage(3.0 * power, player);
+                    pulled++;
+                }
+                center.getWorld().spawnParticle(Particle.PORTAL, center, 100, 3.5, 2, 3.5, 0.8);
+                center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 50, 2.5, 1.5, 2.5, 0.4);
+                player.sendMessage(ChatColor.LIGHT_PURPLE + "Gravity Collapse pulled " + pulled + " monsters into the void.");
+            }
+            default -> { }
+        }
+    }
+
+    private int damageMonsters(Player player, double damage, double radius, Particle particle, boolean chain) {
+        int hits = 0;
+        for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
+            if (!(entity instanceof Monster monster)) continue;
+            monster.damage(damage, player);
+            monster.getWorld().spawnParticle(particle, monster.getLocation().add(0, 1, 0), 12, 0.35, 0.45, 0.35, 0.05);
+            hits++;
+            if (chain && hits >= 5) break;
+        }
+        return hits;
+    }
+
+    @EventHandler
+    public void onMonsterKill(EntityDeathEvent event) {
+        Player killer = event.getEntity().getKiller();
+        if (killer == null || !(event.getEntity() instanceof Monster)) return;
+        String last = plugin.getConfig().getString(path(killer, "lastAbilityVariant"), "");
+        if (indexOf(last) >= 0) addMasteryXp(killer, last, 5, "defeated a monster after casting");
+    }
+
+    private void addMasteryXp(Player player, String variant, int amount, String reason) {
+        String xpPath = path(player, "mastery." + variant + ".xp");
+        int oldXp = plugin.getConfig().getInt(xpPath, 0);
+        int newXp = Math.min(2700, oldXp + amount);
+        plugin.getConfig().set(xpPath, newXp);
+        int oldLevel = levelForXp(oldXp);
+        int newLevel = levelForXp(newXp);
+        if (newLevel > oldLevel) {
+            player.sendTitle(ChatColor.GOLD + "MASTERY LEVEL UP", ChatColor.YELLOW + displayName(variant) + " • Level " + newLevel, 5, 45, 10);
+            player.sendMessage(ChatColor.GOLD + displayName(variant) + " mastery reached level " + newLevel + "!");
+        }
+    }
+
+    private int masteryLevel(Player player, String variant) {
+        return levelForXp(plugin.getConfig().getInt(path(player, "mastery." + variant + ".xp"), 0));
+    }
+
+    private int levelForXp(int xp) {
+        int level = 1;
+        for (int i = 0; i < XP_THRESHOLDS.length; i++) if (xp >= XP_THRESHOLDS[i]) level = i + 1;
+        return level;
+    }
+
+    private int nextThreshold(int level) {
+        return level >= 10 ? XP_THRESHOLDS[9] : XP_THRESHOLDS[level];
+    }
+
+    private String path(Player player, String key) {
+        return "players." + player.getUniqueId() + "." + key;
+    }
+
+    private int indexOf(String variant) {
+        if (variant == null) return -1;
+        for (int i = 0; i < VARIANTS.length; i++) if (VARIANTS[i].equalsIgnoreCase(variant)) return i;
+        return -1;
+    }
+
+    private String displayName(String variant) {
+        int index = indexOf(variant);
+        return index < 0 ? variant : VARIANTS[index].substring(0, 1).toUpperCase(Locale.ROOT) + VARIANTS[index].substring(1);
+    }
+
+    public void openMenu(Player player) {
+        Inventory inventory = Bukkit.createInventory(null, 27, Component.text(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery"));
+        int[] slots = {10, 11, 12, 14, 15, 16};
+        for (int i = 0; i < VARIANTS.length; i++) {
+            String variant = VARIANTS[i];
+            int xp = plugin.getConfig().getInt(path(player, "mastery." + variant + ".xp"), 0);
+            int level = levelForXp(xp);
+            ItemStack icon = new ItemStack(Material.COOKED_PORKCHOP);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setDisplayName(ChatColor.GOLD + displayName(variant) + " — " + NAMES[i]);
+            int target = nextThreshold(level);
+            meta.setLore(List.of(
+                    ChatColor.GRAY + DESCRIPTIONS[i],
+                    ChatColor.AQUA + "Mastery: " + level + "/10",
+                    ChatColor.GRAY + "XP: " + xp + (level < 10 ? "/" + target : " • MAX"),
+                    ChatColor.YELLOW + "Cooldown: " + COOLDOWNS[i] + "s base",
+                    ChatColor.GREEN + "Sneak + Right-click to cast"
+            ));
+            icon.setItemMeta(meta);
+            inventory.setItem(slots[i], icon);
+        }
+        player.openInventory(inventory);
+    }
+
+    public boolean handleCommand(Player player, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("abilities")) {
+            openMenu(player);
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("mastery")) {
+            if (args.length < 2 || indexOf(args[1]) < 0) {
+                player.sendMessage(ChatColor.YELLOW + "Usage: /glizzy mastery <classic|spicy|frost|electric|inferno|cosmic>");
+                return true;
+            }
+            String variant = args[1].toLowerCase(Locale.ROOT);
+            int xp = plugin.getConfig().getInt(path(player, "mastery." + variant + ".xp"), 0);
+            int level = levelForXp(xp);
+            player.sendMessage(ChatColor.GOLD + displayName(variant) + " mastery: " + level + "/10 (" + xp + " XP).");
+            return true;
+        }
+        return false;
+    }
+}

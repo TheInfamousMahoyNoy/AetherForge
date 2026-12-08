@@ -31,25 +31,31 @@ import java.util.List;
 import java.util.Locale;
 
 public final class GlizzyAbilityManager implements Listener {
-    private static final String[] VARIANTS = {"classic", "spicy", "frost", "electric", "inferno", "cosmic"};
-    private static final String[] NAMES = {"Second Wind", "Rage Mode", "Absolute Zero", "Chain Reaction", "Hellfire", "Gravity Collapse"};
+    private static final String[] VARIANTS = {"classic", "spicy", "frost", "electric", "inferno", "cosmic", "shadow", "toxic", "holy", "ancient"};
+    private static final String[] NAMES = {"Second Wind", "Rage Mode", "Absolute Zero", "Chain Reaction", "Hellfire", "Gravity Collapse", "Umbral Drain", "Plague Bloom", "Sanctuary", "Chrono Break"};
     private static final String[] DESCRIPTIONS = {
             "Restore yourself and nearby allies, then gain a defensive surge.",
             "Enter a berserker state and empower your next moments of combat.",
             "Freeze nearby monsters and slow their advance.",
             "Unleash lightning that jumps between nearby monsters.",
             "Detonate a ring of hellfire around you.",
-            "Drag nearby monsters inward, suspend them, and release a cosmic burst."
+            "Drag nearby monsters inward, suspend them, and release a cosmic burst.",
+            "Turn invisible, empower yourself, and drain nearby foes.",
+            "Spread poison and weakness through nearby monsters.",
+            "Restore yourself and allies with a protective blessing.",
+            "Accelerate yourself while slowing and damaging nearby foes."
     };
-    private static final int[] COOLDOWNS = {45, 60, 45, 35, 60, 90};
+    private static final int[] COOLDOWNS = {45, 60, 45, 35, 60, 90, 55, 50, 65, 75};
     private static final int[] XP_THRESHOLDS = {0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700};
 
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
+    private final GlizzyRpgExpansion rpgExpansion;
 
-    public GlizzyAbilityManager(JavaPlugin plugin) {
+    public GlizzyAbilityManager(JavaPlugin plugin, GlizzyRpgExpansion rpgExpansion) {
         this.plugin = plugin;
+        this.rpgExpansion = rpgExpansion;
         this.variantKey = new NamespacedKey(plugin, "variant");
         this.kindKey = new NamespacedKey(plugin, "item_kind");
     }
@@ -84,8 +90,10 @@ public final class GlizzyAbilityManager implements Listener {
         plugin.getConfig().set(path(player, "lastAbilityAt"), now);
         int cooldown = Math.max(10, (int) Math.ceil(COOLDOWNS[index] * (1.0 - (level - 1) * 0.015)));
         plugin.getConfig().set(path(player, "abilityCooldowns." + variant), now + cooldown * 1000L);
-        cast(player, index, level);
+        if (index < 6) cast(player, index, level);
+        else rpgExpansion.castNewAbility(player, variant, level);
         addMasteryXp(player, variant, 20, "used " + NAMES[index]);
+        rpgExpansion.awardAbilityXp(player, 15);
         player.sendActionBar(Component.text(ChatColor.GOLD + NAMES[index] + ChatColor.GRAY + " • " + cooldown + "s cooldown"));
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.65f, 1.35f);
         plugin.saveConfig();
@@ -238,8 +246,8 @@ public final class GlizzyAbilityManager implements Listener {
     }
 
     public void openMenu(Player player) {
-        Inventory inventory = Bukkit.createInventory(null, 27, Component.text(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery"));
-        int[] slots = {10, 11, 12, 14, 15, 16};
+        Inventory inventory = Bukkit.createInventory(null, 54, Component.text(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery"));
+        int[] slots = {10, 11, 12, 13, 14, 15, 28, 29, 30, 31};
         for (int i = 0; i < VARIANTS.length; i++) {
             String variant = VARIANTS[i];
             int xp = plugin.getConfig().getInt(path(player, "mastery." + variant + ".xp"), 0);
@@ -268,7 +276,7 @@ public final class GlizzyAbilityManager implements Listener {
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("mastery")) {
             if (args.length < 2 || indexOf(args[1]) < 0) {
-                player.sendMessage(ChatColor.YELLOW + "Usage: /glizzy mastery <classic|spicy|frost|electric|inferno|cosmic>");
+                player.sendMessage(ChatColor.YELLOW + "Usage: /glizzy mastery <classic|spicy|frost|electric|inferno|cosmic|shadow|toxic|holy|ancient>");
                 return true;
             }
             String variant = args[1].toLowerCase(Locale.ROOT);

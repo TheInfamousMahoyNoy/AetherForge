@@ -6,8 +6,8 @@ description: The Lost Grillmaster — six legendary Glizzies, recipes, powers, a
 author: MahoyNoy
 commands:
   glizzy:
-    description: Open the Glizzy collection and quest journal.
-    usage: /glizzy [menu|journal|give <variant> [amount]]
+    description: Open the Glizzy collection, quests, RPG abilities, and mastery.
+    usage: /glizzy [menu|journal|abilities|mastery <variant>|give <variant> [amount]]
 permissions:
   glizzies.admin:
     description: Allows admin Glizzy item grants.

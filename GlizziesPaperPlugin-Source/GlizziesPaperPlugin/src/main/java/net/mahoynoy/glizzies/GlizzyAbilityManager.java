@@ -74,6 +74,8 @@ public final class GlizzyAbilityManager implements Listener {
         }
 
         int level = masteryLevel(player, variant);
+        plugin.getConfig().set(path(player, "lastAbilityVariant"), variant);
+        plugin.getConfig().set(path(player, "lastAbilityAt"), now);
         int cooldown = Math.max(10, (int) Math.ceil(COOLDOWNS[index] * (1.0 - (level - 1) * 0.015)));
         plugin.getConfig().set(path(player, "abilityCooldowns." + variant), now + cooldown * 1000L);
         cast(player, index, level);
@@ -173,7 +175,11 @@ public final class GlizzyAbilityManager implements Listener {
         Player killer = event.getEntity().getKiller();
         if (killer == null || !(event.getEntity() instanceof Monster)) return;
         String last = plugin.getConfig().getString(path(killer, "lastAbilityVariant"), "");
-        if (indexOf(last) >= 0) addMasteryXp(killer, last, 5, "defeated a monster after casting");
+        long castAt = plugin.getConfig().getLong(path(killer, "lastAbilityAt"), 0L);
+        if (indexOf(last) >= 0 && System.currentTimeMillis() - castAt <= 30_000L) {
+            addMasteryXp(killer, last, 5, "defeated a monster after casting");
+            plugin.saveConfig();
+        }
     }
 
     private void addMasteryXp(Player player, String variant, int amount, String reason) {

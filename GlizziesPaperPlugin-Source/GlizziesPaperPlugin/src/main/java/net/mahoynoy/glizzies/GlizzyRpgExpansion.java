@@ -1,0 +1,358 @@
+package net.mahoynoy.glizzies;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Monster;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.util.Vector;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+public final class GlizzyRpgExpansion implements Listener {
+    private static final String[] NEW_VARIANTS = {"shadow", "toxic", "holy", "ancient"};
+    private static final String[] NEW_NAMES = {"Shadow Glizzy", "Toxic Glizzy", "Holy Glizzy", "Ancient Glizzy"};
+    private static final String[] BOSS_IDS = {"grillmaster", "frost_king", "infernal_chef", "void_devourer"};
+    private static final String[] BOSS_NAMES = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
+    private static final EntityType[] BOSS_TYPES = {EntityType.WITHER_SKELETON, EntityType.STRAY, EntityType.PIGLIN_BRUTE, EntityType.ENDERMAN};
+    private static final double[] BOSS_HEALTH = {500, 420, 480, 600};
+    private static final String[] BOSS_DROPS = {"ancient", "frost", "toxic", "shadow"};
+    private final JavaPlugin plugin;
+    private final NamespacedKey variantKey;
+    private final NamespacedKey kindKey;
+    private final NamespacedKey bossKey;
+
+    public GlizzyRpgExpansion(JavaPlugin plugin) {
+        this.plugin = plugin;
+        variantKey = new NamespacedKey(plugin, "variant");
+        kindKey = new NamespacedKey(plugin, "item_kind");
+        bossKey = new NamespacedKey(plugin, "glizzy_boss");
+        registerNewRecipes();
+    }
+
+    private void registerNewRecipes() {
+        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
+        for (int i = 0; i < NEW_VARIANTS.length; i++) {
+            String variant = NEW_VARIANTS[i];
+            NamespacedKey recipeKey = new NamespacedKey(plugin, "recipe_" + variant);
+            Bukkit.removeRecipe(recipeKey);
+            ShapedRecipe recipe = new ShapedRecipe(recipeKey, createGlizzy(variant, 1));
+            recipe.shape(" B ", " P ", " I ");
+            recipe.setIngredient('B', Material.BREAD);
+            recipe.setIngredient('P', Material.COOKED_PORKCHOP);
+            recipe.setIngredient('I', toppings[i]);
+            Bukkit.addRecipe(recipe);
+        }
+    }
+
+    public ItemStack createGlizzy(String variant, int amount) {
+        int index = indexOf(variant);
+        if (index < 0) return new ItemStack(Material.AIR);
+        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA};
+        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
+        String[] descriptions = {
+                "A bite from the dark between stars.",
+                "A dangerously unstable recipe.",
+                "A blessed meal that mends the soul.",
+                "An ancient flavor that bends time."
+        };
+        ItemStack item = new ItemStack(Material.COOKED_PORKCHOP, Math.max(1, Math.min(64, amount)));
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index]);
+        meta.setLore(List.of(ChatColor.GRAY + descriptions[index],
+                ChatColor.YELLOW + "RPG Variant • " + variant.toUpperCase(Locale.ROOT),
+                ChatColor.GREEN + "Sneak + Right-click: " + abilityName(index + 6),
+                ChatColor.GRAY + "Eat normally for its food power."));
+        meta.setItemModel(new NamespacedKey("glizzies", variant));
+        meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, variant);
+        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "glizzy");
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private String abilityName(int index) {
+        return switch (index) {
+            case 6 -> "Umbral Drain";
+            case 7 -> "Plague Bloom";
+            case 8 -> "Sanctuary";
+            case 9 -> "Chrono Break";
+            default -> "Unknown";
+        };
+    }
+
+    private int indexOf(String variant) {
+        if (variant == null) return -1;
+        for (int i = 0; i < NEW_VARIANTS.length; i++) if (NEW_VARIANTS[i].equalsIgnoreCase(variant)) return i;
+        return -1;
+    }
+
+    public boolean handleCommand(Player player, String[] args) {
+        if (args.length == 0) return false;
+        if (args[0].equalsIgnoreCase("bosses")) {
+            player.sendMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "THE GRILLMASTER'S BOUNTY");
+            for (int i = 0; i < BOSS_IDS.length; i++) {
+                player.sendMessage(ChatColor.LIGHT_PURPLE + BOSS_NAMES[i] + ChatColor.GRAY + " — /glizzy boss summon " + BOSS_IDS[i]);
+            }
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("boss") && args.length >= 3 && args[1].equalsIgnoreCase("summon")) {
+            if (!player.hasPermission("glizzies.admin")) {
+                player.sendMessage(ChatColor.RED + "You need glizzies.admin to summon bosses.");
+                return true;
+            }
+            if (!summonBoss(player, args[2])) player.sendMessage(ChatColor.RED + "Unknown boss. Use /glizzy bosses.");
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("variant") && args.length >= 2) {
+            if (!player.hasPermission("glizzies.admin")) {
+                player.sendMessage(ChatColor.RED + "You need glizzies.admin to grant new variants.");
+                return true;
+            }
+            int index = indexOf(args[1]);
+            if (index < 0) {
+                player.sendMessage(ChatColor.YELLOW + "Variants: shadow, toxic, holy, ancient");
+                return true;
+            }
+            int amount = 1;
+            if (args.length >= 3) {
+                try { amount = Math.max(1, Math.min(64, Integer.parseInt(args[2]))); }
+                catch (NumberFormatException ex) { player.sendMessage(ChatColor.RED + "Invalid amount."); return true; }
+            }
+            player.getInventory().addItem(createGlizzy(NEW_VARIANTS[index], amount));
+            player.sendMessage(ChatColor.GREEN + "Granted " + NEW_NAMES[index] + ".");
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("rpg")) {
+            int level = playerLevel(player);
+            int xp = plugin.getConfig().getInt(path(player, "rpg.xp"), 0);
+            int next = xpForLevel(Math.min(50, level + 1));
+            player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY ADVENTURER");
+            player.sendMessage(ChatColor.YELLOW + "Level " + level + "/50  " + ChatColor.GRAY + "XP: " + xp + (level < 50 ? "/" + next : " • MAX LEVEL"));
+            player.sendMessage(ChatColor.GRAY + "Health bonus: +" + String.format(Locale.US, "%.1f", (level - 1) * 0.4) + " hearts");
+            player.sendMessage(ChatColor.AQUA + "Earn XP by defeating monsters, bosses, and using Glizzy abilities.");
+            return true;
+        }
+        return false;
+    }
+
+    private boolean summonBoss(Player summoner, String id) {
+        int index = -1;
+        for (int i = 0; i < BOSS_IDS.length; i++) if (BOSS_IDS[i].equalsIgnoreCase(id)) index = i;
+        if (index < 0) return false;
+        Location spawn = summoner.getLocation().add(summoner.getLocation().getDirection().normalize().multiply(3));
+        LivingEntity boss = (LivingEntity) spawn.getWorld().spawnEntity(spawn, BOSS_TYPES[index]);
+        boss.setCustomName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + BOSS_NAMES[index] + ChatColor.RED + " [BOSS]");
+        boss.setCustomNameVisible(true);
+        boss.getPersistentDataContainer().set(bossKey, PersistentDataType.STRING, BOSS_IDS[index]);
+        boss.setRemoveWhenFarAway(false);
+        if (boss.getAttribute(Attribute.MAX_HEALTH) != null) boss.getAttribute(Attribute.MAX_HEALTH).setBaseValue(BOSS_HEALTH[index]);
+        boss.setHealth(BOSS_HEALTH[index]);
+        if (boss.getAttribute(Attribute.ATTACK_DAMAGE) != null) boss.getAttribute(Attribute.ATTACK_DAMAGE).setBaseValue(14 + index * 2);
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 1, true, false, true));
+        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 0, true, false, true));
+        boss.setGlowing(true);
+        summoner.sendMessage(ChatColor.LIGHT_PURPLE + "The ground trembles... " + BOSS_NAMES[index] + " has arrived!");
+        summoner.playSound(summoner.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.8f, 0.8f);
+        startBossPulse(boss, index);
+        return true;
+    }
+
+    private void startBossPulse(LivingEntity boss, int bossIndex) {
+        new BukkitRunnable() {
+            int pulse = 0;
+            @Override public void run() {
+                if (!boss.isValid() || boss.isDead()) { cancel(); return; }
+                pulse++;
+                Player target = null;
+                double closest = 18 * 18;
+                for (Entity entity : boss.getNearbyEntities(18, 12, 18)) {
+                    if (entity instanceof Player player) {
+                        double distance = player.getLocation().distanceSquared(boss.getLocation());
+                        if (distance < closest) { closest = distance; target = player; }
+                    }
+                }
+                if (target == null) return;
+                Location at = boss.getLocation();
+                if (bossIndex == 0) {
+                    at.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, at, 35, 2, 1, 2, 0.04);
+                    target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 80, 0, true, true, true));
+                    target.damage(4.0, boss);
+                } else if (bossIndex == 1) {
+                    at.getWorld().spawnParticle(Particle.SNOWFLAKE, at, 55, 3, 1, 3, 0.04);
+                    target.setFreezeTicks(Math.max(target.getFreezeTicks(), 100));
+                    target.damage(5.0, boss);
+                } else if (bossIndex == 2) {
+                    at.getWorld().spawnParticle(Particle.FLAME, at, 45, 2.5, 1, 2.5, 0.08);
+                    target.setFireTicks(Math.max(target.getFireTicks(), 100));
+                    target.damage(5.0, boss);
+                } else {
+                    at.getWorld().spawnParticle(Particle.PORTAL, at, 70, 3, 2, 3, 0.7);
+                    Vector pull = at.toVector().subtract(target.getLocation().toVector()).normalize().multiply(0.65).setY(0.35);
+                    target.setVelocity(pull);
+                    target.damage(6.0, boss);
+                }
+                boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.8f, 0.7f + bossIndex * 0.15f);
+            }
+        }.runTaskTimer(plugin, 80L, 100L);
+    }
+
+    @EventHandler
+    public void onBossDeath(EntityDeathEvent event) {
+        String bossId = event.getEntity().getPersistentDataContainer().get(bossKey, PersistentDataType.STRING);
+        if (bossId == null) {
+            Player killer = event.getEntity().getKiller();
+            if (killer != null && event.getEntity() instanceof Monster) awardXp(killer, 10, "monster defeat");
+            return;
+        }
+        int index = 0;
+        for (int i = 0; i < BOSS_IDS.length; i++) if (BOSS_IDS[i].equals(bossId)) index = i;
+        event.getDrops().clear();
+        event.getDrops().add(createGlizzy(BOSS_DROPS[index], 1));
+        event.getDrops().add(new ItemStack(Material.NETHER_STAR, 1));
+        event.setDroppedExp(0);
+        Location location = event.getEntity().getLocation();
+        for (Entity entity : location.getWorld().getNearbyEntities(location, 32, 20, 32)) {
+            if (entity instanceof Player player) {
+                awardXp(player, 250, "boss defeat");
+                player.sendTitle(ChatColor.GOLD + "BOSS DEFEATED", ChatColor.YELLOW + BOSS_NAMES[index], 5, 55, 15);
+                player.sendMessage(ChatColor.LIGHT_PURPLE + "The boss dropped a rare " + NEW_NAMES[indexOf(BOSS_DROPS[index])] + "!");
+            }
+        }
+    }
+
+    @EventHandler
+    public void onNewVariantEat(PlayerItemConsumeEvent event) {
+        ItemStack item = event.getItem();
+        if (!item.hasItemMeta()) return;
+        String kind = item.getItemMeta().getPersistentDataContainer().get(kindKey, PersistentDataType.STRING);
+        String variant = item.getItemMeta().getPersistentDataContainer().get(variantKey, PersistentDataType.STRING);
+        int index = indexOf(variant);
+        if (!"glizzy".equals(kind) || index < 0) return;
+        Player player = event.getPlayer();
+        player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + 8));
+        player.setFoodLevel(20);
+        player.setSaturation(20f);
+        switch (index) {
+            case 0 -> player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 20 * 45, 0, true, true, true));
+            case 1 -> player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 20 * 45, 1, true, true, true));
+            case 2 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 60, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20 * 60, 0, true, true, true));
+            }
+            case 3 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 20 * 60, 2, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 60, 0, true, true, true));
+            }
+        }
+    }
+
+    public void castNewAbility(Player player, String variant, int level) {
+        int index = indexOf(variant);
+        if (index < 0) return;
+        Location center = player.getLocation();
+        double multiplier = 1.0 + (level - 1) * 0.06;
+        switch (index) {
+            case 0 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 100 + level * 10, 0, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 100 + level * 10, 1, true, true, true));
+                for (Entity entity : player.getNearbyEntities(6, 4, 6)) if (entity instanceof Monster monster) monster.damage(5 * multiplier, player);
+                center.getWorld().spawnParticle(Particle.SOUL, center, 65, 2.5, 1, 2.5, 0.05);
+            }
+            case 1 -> {
+                int hit = 0;
+                for (Entity entity : player.getNearbyEntities(7, 5, 7)) if (entity instanceof Monster monster) {
+                    monster.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 140 + level * 10, 1, true, true, true));
+                    monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1, true, true, true));
+                    hit++;
+                }
+                center.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, center, 75, 3, 1, 3, 0.08);
+                player.sendMessage(ChatColor.GREEN + "Plague Bloom infected " + hit + " monsters.");
+            }
+            case 2 -> {
+                player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + 8 + level * 0.5));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 200 + level * 15, 1, true, true, true));
+                for (Entity entity : player.getNearbyEntities(8, 5, 8)) if (entity instanceof Player ally) {
+                    ally.setHealth(Math.min(ally.getMaxHealth(), ally.getHealth() + 6));
+                    ally.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 120, 1, true, true, true));
+                }
+                center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center.add(0, 1, 0), 45, 2, 1.5, 2, 0.1);
+            }
+            case 3 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100 + level * 10, 2, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 100 + level * 10, 2, true, true, true));
+                for (Entity entity : player.getNearbyEntities(8, 5, 8)) if (entity instanceof Monster monster) {
+                    monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100 + level * 10, 3, true, true, true));
+                    monster.damage(4 * multiplier, player);
+                }
+                center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 85, 3, 1.5, 3, 0.2);
+            }
+        }
+    }
+
+    public void awardAbilityXp(Player player, int amount) {
+        awardXp(player, amount, "Glizzy ability use");
+    }
+
+    private void awardXp(Player player, int amount, String reason) {
+        String xpPath = path(player, "rpg.xp");
+        int oldXp = plugin.getConfig().getInt(xpPath, 0);
+        int newXp = Math.min(xpForLevel(51), oldXp + amount);
+        plugin.getConfig().set(xpPath, newXp);
+        int oldLevel = levelFromXp(oldXp);
+        int newLevel = levelFromXp(newXp);
+        if (newLevel > oldLevel) {
+            applyLevelStats(player, newLevel);
+            player.sendTitle(ChatColor.GOLD + "LEVEL UP!", ChatColor.YELLOW + "Adventurer Level " + newLevel, 5, 50, 15);
+            player.sendMessage(ChatColor.GREEN + "You gained " + amount + " RPG XP (" + reason + ").");
+        }
+    }
+
+    private int playerLevel(Player player) {
+        return levelFromXp(plugin.getConfig().getInt(path(player, "rpg.xp"), 0));
+    }
+
+    private int levelFromXp(int xp) {
+        int level = 1;
+        while (level < 50 && xp >= xpForLevel(level + 1)) level++;
+        return level;
+    }
+
+    private int xpForLevel(int level) {
+        if (level <= 1) return 0;
+        return 100 * (level - 1) * level / 2;
+    }
+
+    private void applyLevelStats(Player player, int level) {
+        if (player.getAttribute(Attribute.MAX_HEALTH) != null) {
+            double max = 20.0 + Math.min(20.0, (level - 1) * 0.4);
+            player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(max);
+            if (player.getHealth() > max) player.setHealth(max);
+        }
+    }
+
+    private String path(Player player, String key) {
+        return "players." + player.getUniqueId() + "." + key;
+    }
+}

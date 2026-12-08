@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -38,7 +39,7 @@ public final class GlizzyRpgExpansion implements Listener {
     private static final String[] BOSS_NAMES = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
     private static final EntityType[] BOSS_TYPES = {EntityType.WITHER_SKELETON, EntityType.STRAY, EntityType.PIGLIN_BRUTE, EntityType.ENDERMAN};
     private static final double[] BOSS_HEALTH = {500, 420, 480, 600};
-    private static final String[] BOSS_DROPS = {"ancient", "frost", "toxic", "shadow"};
+    private static final String[] BOSS_DROPS = {"ancient", "holy", "toxic", "shadow"};
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
@@ -166,7 +167,7 @@ public final class GlizzyRpgExpansion implements Listener {
         boss.setCustomName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + BOSS_NAMES[index] + ChatColor.RED + " [BOSS]");
         boss.setCustomNameVisible(true);
         boss.getPersistentDataContainer().set(bossKey, PersistentDataType.STRING, BOSS_IDS[index]);
-        boss.setRemoveWhenFarAway(false);
+        if (boss instanceof org.bukkit.entity.Mob mob) mob.setRemoveWhenFarAway(false);
         if (boss.getAttribute(Attribute.MAX_HEALTH) != null) boss.getAttribute(Attribute.MAX_HEALTH).setBaseValue(BOSS_HEALTH[index]);
         boss.setHealth(BOSS_HEALTH[index]);
         if (boss.getAttribute(Attribute.ATTACK_DAMAGE) != null) boss.getAttribute(Attribute.ATTACK_DAMAGE).setBaseValue(14 + index * 2);
@@ -216,6 +217,11 @@ public final class GlizzyRpgExpansion implements Listener {
                 boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, 0.8f, 0.7f + bossIndex * 0.15f);
             }
         }.runTaskTimer(plugin, 80L, 100L);
+    }
+
+    @EventHandler
+    public void onRpgJoin(PlayerJoinEvent event) {
+        applyLevelStats(event.getPlayer(), playerLevel(event.getPlayer()));
     }
 
     @EventHandler

@@ -302,7 +302,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     }
 
     @EventHandler public void onAdvancement(PlayerAdvancementDoneEvent e) {
-        if (e.getAdvancement().getKey().getKey().equals("end/ender_dragon")) {
+        if (e.getAdvancement().getKey().getKey().equals("minecraft:end/kill_dragon")) {
             Player p=e.getPlayer(); getConfig().set(path(p,"dragon"),true); saveConfig(); checkCosmic(p);
         }
     }

@@ -43,6 +43,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey variantKey;
     private NamespacedKey kindKey;
     private NamespacedKey armorPieceKey;
+    private GlizzyAbilityManager abilityManager;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Glizzy Collection";
 
     private enum Variant {
@@ -93,6 +94,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         armorPieceKey = new NamespacedKey(this, "armor_piece");
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
+        abilityManager = new GlizzyAbilityManager(this);
+        Bukkit.getPluginManager().registerEvents(abilityManager, this);
         registerRecipes();
         registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");
@@ -384,6 +387,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage("This command is for players."); return true; }
+        if (abilityManager.handleCommand(p, args)) return true;
         if (args.length==0 || args[0].equalsIgnoreCase("menu")) { openMenu(p); return true; }
         if (args[0].equalsIgnoreCase("journal")) {
             p.sendMessage(ChatColor.GOLD+""+ChatColor.BOLD+"THE LOST GRILLMASTER");
@@ -398,6 +402,6 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
             int amount=1; if(args.length>2) try { amount=Math.max(1,Math.min(64,Integer.parseInt(args[2]))); } catch(NumberFormatException ex) { p.sendMessage(ChatColor.RED+"Invalid amount."); return true; }
             p.getInventory().addItem(createGlizzy(v,amount)); return true;
         }
-        p.sendMessage(ChatColor.YELLOW+"Usage: /glizzy [menu|journal|give <variant> [amount]]"); return true;
+        p.sendMessage(ChatColor.YELLOW+"Usage: /glizzy [menu|journal|abilities|mastery <variant>|give <variant> [amount]]"); return true;
     }
 }

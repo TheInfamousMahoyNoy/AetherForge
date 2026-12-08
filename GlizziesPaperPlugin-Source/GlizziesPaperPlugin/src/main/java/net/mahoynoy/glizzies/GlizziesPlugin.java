@@ -44,6 +44,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey kindKey;
     private NamespacedKey armorPieceKey;
     private GlizzyAbilityManager abilityManager;
+    private GlizzyRpgExpansion rpgExpansion;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Glizzy Collection";
 
     private enum Variant {
@@ -94,7 +95,9 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         armorPieceKey = new NamespacedKey(this, "armor_piece");
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
-        abilityManager = new GlizzyAbilityManager(this);
+        rpgExpansion = new GlizzyRpgExpansion(this);
+        Bukkit.getPluginManager().registerEvents(rpgExpansion, this);
+        abilityManager = new GlizzyAbilityManager(this, rpgExpansion);
         Bukkit.getPluginManager().registerEvents(abilityManager, this);
         registerRecipes();
         registerAdvancements();
@@ -387,6 +390,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage("This command is for players."); return true; }
+        if (rpgExpansion.handleCommand(p, args)) return true;
         if (abilityManager.handleCommand(p, args)) return true;
         if (args.length==0 || args[0].equalsIgnoreCase("menu")) { openMenu(p); return true; }
         if (args[0].equalsIgnoreCase("journal")) {

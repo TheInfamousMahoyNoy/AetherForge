@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
@@ -151,7 +152,7 @@ public final class GlizzyRpgExpansion implements Listener {
             int next = xpForLevel(Math.min(50, level + 1));
             player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY ADVENTURER");
             player.sendMessage(ChatColor.YELLOW + "Level " + level + "/50  " + ChatColor.GRAY + "XP: " + xp + (level < 50 ? "/" + next : " • MAX LEVEL"));
-            player.sendMessage(ChatColor.GRAY + "Health bonus: +" + String.format(Locale.US, "%.1f", (level - 1) * 0.4) + " hearts");
+            player.sendMessage(ChatColor.GRAY + "Health bonus: +" + String.format(Locale.US, "%.1f", (level - 1) * 0.2) + " hearts");
             player.sendMessage(ChatColor.AQUA + "Earn XP by defeating monsters, bosses, and using Glizzy abilities.");
             return true;
         }
@@ -330,6 +331,7 @@ public final class GlizzyRpgExpansion implements Listener {
         int newLevel = levelFromXp(newXp);
         if (newLevel > oldLevel) {
             applyLevelStats(player, newLevel);
+            if (newLevel % 5 == 0) player.sendMessage(ChatColor.LIGHT_PURPLE + "Milestone reached! Your monster damage bonus is now " + Math.min(10, newLevel / 5) + "%.");
             player.sendTitle(ChatColor.GOLD + "LEVEL UP!", ChatColor.YELLOW + "Adventurer Level " + newLevel, 5, 50, 15);
             player.sendMessage(ChatColor.GREEN + "You gained " + amount + " RPG XP (" + reason + ").");
         }
@@ -348,6 +350,14 @@ public final class GlizzyRpgExpansion implements Listener {
     private int xpForLevel(int level) {
         if (level <= 1) return 0;
         return 100 * (level - 1) * level / 2;
+    }
+
+    @EventHandler
+    public void onRpgDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player player) || event.getEntity() instanceof Player) return;
+        int level = playerLevel(player);
+        double bonus = Math.min(0.10, (level / 5) * 0.01);
+        if (bonus > 0) event.setDamage(event.getDamage() * (1.0 + bonus));
     }
 
     private void applyLevelStats(Player player, int level) {

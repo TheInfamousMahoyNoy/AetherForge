@@ -19,6 +19,8 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -66,7 +68,42 @@ public final class GlizzyRpgExpansion implements Listener {
             recipe.setIngredient('P', Material.COOKED_PORKCHOP);
             recipe.setIngredient('I', toppings[i]);
             Bukkit.addRecipe(recipe);
+            RecipeChoice.ExactChoice glizzy = new RecipeChoice.ExactChoice(createGlizzy(variant, 1));
+            registerArmorRecipe(variant, "helmet", new String[]{"GGG", "G G"}, glizzy);
+            registerArmorRecipe(variant, "chestplate", new String[]{"G G", "GGG", "GGG"}, glizzy);
+            registerArmorRecipe(variant, "leggings", new String[]{"GGG", "G G", "G G"}, glizzy);
+            registerArmorRecipe(variant, "boots", new String[]{"G G", "G G"}, glizzy);
         }
+    }
+
+    private void registerArmorRecipe(String variant, String piece, String[] shape, RecipeChoice.ExactChoice choice) {
+        NamespacedKey key = new NamespacedKey(plugin, "armor_" + variant + "_" + piece);
+        Bukkit.removeRecipe(key);
+        ShapedRecipe recipe = new ShapedRecipe(key, createArmor(variant, piece));
+        recipe.shape(shape);
+        recipe.setIngredient('G', choice);
+        Bukkit.addRecipe(recipe);
+    }
+
+    private ItemStack createArmor(String variant, String piece) {
+        Material material = switch (piece) {
+            case "helmet" -> Material.NETHERITE_HELMET;
+            case "chestplate" -> Material.NETHERITE_CHESTPLATE;
+            case "leggings" -> Material.NETHERITE_LEGGINGS;
+            default -> Material.NETHERITE_BOOTS;
+        };
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        int index = indexOf(variant);
+        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA};
+        meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index] + " " + piece);
+        meta.setLore(List.of(ChatColor.GRAY + "Forged from " + NEW_NAMES[index] + ".", ChatColor.GOLD + "Glizzy armor"));
+        meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, variant);
+        meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
+        meta.addEnchant(Enchantment.PROTECTION, 4, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+        item.setItemMeta(meta);
+        return item;
     }
 
     public ItemStack createGlizzy(String variant, int amount) {
@@ -127,14 +164,14 @@ public final class GlizzyRpgExpansion implements Listener {
             if (!summonBoss(player, args[2])) player.sendMessage(ChatColor.RED + "Unknown boss. Use /glizzy bosses.");
             return true;
         }
-        if (args[0].equalsIgnoreCase("variant") && args.length >= 2) {
+        if (args[0].equalsIgnoreCase("give") && args.length >= 2 && indexOf(args[1]) >= 0) {
             if (!player.hasPermission("glizzies.admin")) {
                 player.sendMessage(ChatColor.RED + "You need glizzies.admin to grant new variants.");
                 return true;
             }
             int index = indexOf(args[1]);
             if (index < 0) {
-                player.sendMessage(ChatColor.YELLOW + "Variants: shadow, toxic, holy, ancient");
+                player.sendMessage(ChatColor.YELLOW + "Glizzies: classic, spicy, frost, electric, inferno, cosmic, shadow, toxic, holy, ancient");
                 return true;
             }
             int amount = 1;
@@ -237,14 +274,14 @@ public final class GlizzyRpgExpansion implements Listener {
         for (int i = 0; i < BOSS_IDS.length; i++) if (BOSS_IDS[i].equals(bossId)) index = i;
         event.getDrops().clear();
         event.getDrops().add(createGlizzy(BOSS_DROPS[index], 1));
-        event.getDrops().add(new ItemStack(Material.NETHER_STAR, 1));
+
         event.setDroppedExp(0);
         Location location = event.getEntity().getLocation();
         for (Entity entity : location.getWorld().getNearbyEntities(location, 32, 20, 32)) {
             if (entity instanceof Player player) {
                 awardXp(player, 250, "boss defeat");
                 player.sendTitle(ChatColor.GOLD + "BOSS DEFEATED", ChatColor.YELLOW + BOSS_NAMES[index], 5, 55, 15);
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "The boss dropped a rare " + NEW_NAMES[indexOf(BOSS_DROPS[index])] + "!");
+                player.sendMessage(ChatColor.LIGHT_PURPLE + "Guaranteed boss reward: " + NEW_NAMES[indexOf(BOSS_DROPS[index])] + "!");
             }
         }
     }

@@ -92,3 +92,48 @@ The ability menu uses a standard inventory and text lore, with no Java-only cust
 ## 2.0 implementation notes
 
 This branch adds `GlizzyAbilityManager` and registers it from the existing plugin entry point. Existing player data remains under `players.<uuid>` in config.yml; new mastery and cooldown fields are additive. Build with the Java/Gradle requirements listed above.
+
+
+## Bosses, rare variants, and adventurer progression
+
+### Boss encounters
+
+Four custom boss encounters can be summoned by an operator with `glizzies.admin`:
+
+| Boss | Base health | Signature attack | Guaranteed variant drop |
+|---|---:|---|---|
+| The Lost Grillmaster | 500 | Soul-fire and Wither | Ancient Glizzy |
+| The Frost King | 420 | Freezing pulse | Holy Glizzy |
+| The Infernal Chef | 480 | Fire burst | Toxic Glizzy |
+| The Void Devourer | 600 | Gravity pull | Shadow Glizzy |
+
+Bosses have visible names, glowing outlines, boosted damage and resistance, and a repeating signature attack. Defeating one rewards nearby players with 250 adventurer XP and drops its associated rare Glizzy plus a Nether Star trophy.
+
+Commands:
+- `/glizzy bosses` — list boss encounters and summon identifiers.
+- `/glizzy boss summon <grillmaster|frost_king|infernal_chef|void_devourer>` — summon a boss (admin).
+  
+### Four additional Glizzy variants
+
+| Variant | Ability | Recipe topping |
+|---|---|---|
+| Shadow | Umbral Drain — invisibility, strength, and nearby damage | Ink Sac |
+| Toxic | Plague Bloom — poison and slow nearby monsters | Spider Eye |
+| Holy | Sanctuary — heal and shield yourself and nearby allies | Golden Apple |
+| Ancient | Chrono Break — haste and speed while slowing nearby monsters | Echo Shard |
+
+All four use the same Glizzy item identity keys and custom item-model namespace. Their recipes follow the original bread + cooked porkchop + topping layout. Bosses also drop their associated rare variant.
+
+Admin grant command: `/glizzy variant <shadow|toxic|holy|ancient> [amount]`.
+
+### Adventurer leveling (1–50)
+
+A separate player-wide RPG level is stored under the existing `players.<uuid>.rpg` data path. XP sources:
+- Defeat a hostile monster: 10 XP.
+- Cast a Glizzy ability: 15 XP.
+- Defeat a boss: 250 XP for each nearby player.
+
+The cumulative XP requirement for level N is `50 × N × (N - 1)`. Each level increases maximum health by 0.2 hearts (up to +10 hearts at level 50). The player's health bonus is restored when they rejoin.
+
+- `/glizzy rpg` — show adventurer level, XP, and health bonus.
+- Existing per-variant mastery remains separate from adventurer level.

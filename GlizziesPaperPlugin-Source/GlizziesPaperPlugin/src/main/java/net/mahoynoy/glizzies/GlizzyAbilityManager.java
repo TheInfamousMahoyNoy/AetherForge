@@ -16,6 +16,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -45,10 +46,12 @@ public final class GlizzyAbilityManager implements Listener {
 
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
+    private final NamespacedKey kindKey;
 
     public GlizzyAbilityManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.variantKey = new NamespacedKey(plugin, "variant");
+        this.kindKey = new NamespacedKey(plugin, "item_kind");
     }
 
     @EventHandler
@@ -59,6 +62,9 @@ public final class GlizzyAbilityManager implements Listener {
         if (!player.isSneaking()) return;
         ItemStack item = event.getItem();
         if (item == null || !item.hasItemMeta()) return;
+        String kind = item.getItemMeta().getPersistentDataContainer()
+                .get(kindKey, PersistentDataType.STRING);
+        if (!"glizzy".equals(kind)) return;
         String variant = item.getItemMeta().getPersistentDataContainer()
                 .get(variantKey, PersistentDataType.STRING);
         int index = indexOf(variant);
@@ -168,6 +174,13 @@ public final class GlizzyAbilityManager implements Listener {
             if (chain && hits >= 5) break;
         }
         return hits;
+    }
+
+    @EventHandler
+    public void onAbilityMenuClick(InventoryClickEvent event) {
+        if (event.getView().getTitle().equals(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery")) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler

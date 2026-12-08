@@ -244,12 +244,41 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler public void onJoin(PlayerJoinEvent e) {
-        Player p = e.getPlayer();
-        for (Variant v : Variant.values()) if (unlocked(p, v)) discoverRecipes(p, v);
-        awardAdvancement(p, "grillmaster");
-        if (unlocked(p, Variant.COSMIC)) awardAdvancement(p, "grand_grillmaster");
+
+@EventHandler
+public void onJoin(PlayerJoinEvent e) {
+    Player p = e.getPlayer();
+
+    for (Variant v : Variant.values()) {
+        if (unlocked(p, v)) {
+            discoverRecipes(p, v);
+        }
     }
+
+    // Check whether the player already defeated the Ender Dragon
+    Advancement dragonAdvancement = Bukkit.getAdvancement(
+            NamespacedKey.minecraft("end/kill_dragon"));
+
+    if (dragonAdvancement != null) {
+        AdvancementProgress progress =
+                p.getAdvancementProgress(dragonAdvancement);
+
+        if (progress.isDone()) {
+            getConfig().set(path(p, "dragon"), true);
+            saveConfig();
+        }
+    }
+
+    awardAdvancement(p, "grillmaster");
+
+    // Recheck Cosmic requirements
+    checkCosmic(p);
+
+    if (unlocked(p, Variant.COSMIC)) {
+        awardAdvancement(p, "grand_grillmaster");
+    }
+}
+
 
     @EventHandler public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
         ItemStack item=e.getItem();
@@ -301,11 +330,21 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler public void onAdvancement(PlayerAdvancementDoneEvent e) {
-        if (e.getAdvancement().getKey().getKey().equals("minecraft:end/kill_dragon")) {
-            Player p=e.getPlayer(); getConfig().set(path(p,"dragon"),true); saveConfig(); checkCosmic(p);
-        }
+
+@EventHandler
+public void onAdvancement(PlayerAdvancementDoneEvent e) {
+    if (e.getAdvancement().getKey().equals(
+            NamespacedKey.minecraft("end/kill_dragon"))) {
+
+        Player p = e.getPlayer();
+
+        getConfig().set(path(p, "dragon"), true);
+        saveConfig();
+
+        checkCosmic(p);
     }
+}
+
 
     private void checkCosmic(Player p) {
         if (getConfig().getBoolean(path(p,"dragon"),false)

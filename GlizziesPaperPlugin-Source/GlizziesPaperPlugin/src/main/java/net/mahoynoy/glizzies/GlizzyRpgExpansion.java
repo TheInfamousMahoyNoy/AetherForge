@@ -47,8 +47,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class GlizzyRpgExpansion implements Listener {
-    private static final String[] NEW_VARIANTS = {"shadow", "toxic", "holy", "ancient"};
-    private static final String[] NEW_NAMES = {"Shadow Glizzy", "Toxic Glizzy", "Holy Glizzy", "Ancient Glizzy"};
+    private static final String[] NEW_VARIANTS = {"shadow", "toxic", "holy", "ancient", "super_bratwurst"};
+    private static final String[] NEW_NAMES = {"Shadow Glizzy", "Toxic Glizzy", "Holy Glizzy", "Ancient Glizzy", "SUPER BRATWURST GLIZZY"};
     private static final String[] BOSS_IDS = {"grillmaster", "frost_king", "infernal_chef", "void_devourer"};
     private static final String[] BOSS_NAMES = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
     private static final EntityType[] BOSS_TYPES = {EntityType.WITHER_SKELETON, EntityType.STRAY, EntityType.PIGLIN_BRUTE, EntityType.ENDERMAN};
@@ -70,7 +70,7 @@ public final class GlizzyRpgExpansion implements Listener {
     }
 
     private void registerNewRecipes() {
-        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
+        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD, Material.NETHER_STAR};
         for (int i = 0; i < NEW_VARIANTS.length; i++) {
             String variant = NEW_VARIANTS[i];
             NamespacedKey recipeKey = new NamespacedKey(plugin, "recipe_" + variant);
@@ -108,16 +108,17 @@ public final class GlizzyRpgExpansion implements Listener {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         int index = indexOf(variant);
-        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA};
+        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA, ChatColor.LIGHT_PURPLE};
+        int protection = 4 + index;
         meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index] + " " + piece);
         meta.setLore(List.of(ChatColor.GRAY + "Forged from " + NEW_NAMES[index] + ".",
                 ChatColor.GOLD + "Grillmaster's armor",
                 ChatColor.YELLOW + "Variant: " + NEW_NAMES[index],
-                ChatColor.GRAY + "Protection VI • Unbreaking V • Mending"));
+                ChatColor.GRAY + "Rank " + (index + 6) + " • Protection " + protection + " • Unbreaking V • Mending"));
         meta.setItemModel(new NamespacedKey("glizzies", variant + "_" + piece));
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, variant);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
-        meta.addEnchant(Enchantment.PROTECTION, 6, true);
+        meta.addEnchant(Enchantment.PROTECTION, protection, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
         EquipmentSlot armorSlot = switch (piece) {
@@ -135,18 +136,19 @@ public final class GlizzyRpgExpansion implements Listener {
     public ItemStack createGlizzy(String variant, int amount) {
         int index = indexOf(variant);
         if (index < 0) return new ItemStack(Material.AIR);
-        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA};
-        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
+        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA, ChatColor.LIGHT_PURPLE};
+        Material[] toppings = {Material.INK_SAC, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD, Material.NETHER_STAR};
         String[] descriptions = {
                 "A bite from the dark between stars.",
                 "A dangerously unstable recipe.",
                 "A blessed meal that mends the soul.",
-                "An ancient flavor that bends time."
+                "The final boss of the butcher counter. It has its own gravitational field."
         };
         ItemStack item = new ItemStack(Material.COOKED_PORKCHOP, Math.max(1, Math.min(64, amount)));
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index]);
         meta.setLore(List.of(ChatColor.GRAY + descriptions[index],
+                ChatColor.GOLD + "POWER RANK " + (index + 6) + " / 10",
                 ChatColor.YELLOW + "RPG Variant • " + variant.toUpperCase(Locale.ROOT),
                 ChatColor.GREEN + "Sneak + Right-click: " + abilityName(index + 6),
                 ChatColor.GRAY + "Eat normally for its food power."));
@@ -212,6 +214,13 @@ public final class GlizzyRpgExpansion implements Listener {
             player.sendMessage(ChatColor.GREEN + "Granted " + NEW_NAMES[index] + ".");
             return true;
         }
+        if (args[0].equalsIgnoreCase("forge")) {
+            player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "THE GRILLMASTER'S FORGE");
+            player.sendMessage(ChatColor.GRAY + "The Forge is the upgrade bench for Glizzy gear.");
+            player.sendMessage(ChatColor.YELLOW + "Use a Smithing Table with a Glizzy in your inventory to open its upgrade path.");
+            player.sendMessage(ChatColor.LIGHT_PURPLE + "SUPER BRATWURST: combine Shadow, Toxic, Holy, Ancient, and a Nether Star at the final forge.");
+            return true;
+        }
         if (args[0].equalsIgnoreCase("rpg")) {
             int level = playerLevel(player);
             int xp = plugin.getConfig().getInt(path(player, "rpg.xp"), 0);
@@ -219,7 +228,8 @@ public final class GlizzyRpgExpansion implements Listener {
             player.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY ADVENTURER");
             player.sendMessage(ChatColor.YELLOW + "Level " + level + "/50  " + ChatColor.GRAY + "XP: " + xp + (level < 50 ? "/" + next : " • MAX LEVEL"));
             player.sendMessage(ChatColor.GRAY + "Health bonus: +" + String.format(Locale.US, "%.1f", (level - 1) * 0.2) + " hearts");
-            player.sendMessage(ChatColor.AQUA + "Earn XP by defeating monsters, bosses, and using Glizzy abilities.");
+            player.sendMessage(ChatColor.AQUA + "Earn XP: monsters +15, bosses +250, abilities +XP. Every level grants health; every 5 levels grants damage.");
+            player.sendMessage(ChatColor.YELLOW + "Next: hunt boss sigils, defeat all four bosses, then forge the SUPER BRATWURST.");
             return true;
         }
         return false;
@@ -517,7 +527,7 @@ public final class GlizzyRpgExpansion implements Listener {
 
     private int xpForLevel(int level) {
         if (level <= 1) return 0;
-        return 100 * (level - 1) * level / 2;
+        return 50 * (level - 1) * level / 2;
     }
 
     @EventHandler

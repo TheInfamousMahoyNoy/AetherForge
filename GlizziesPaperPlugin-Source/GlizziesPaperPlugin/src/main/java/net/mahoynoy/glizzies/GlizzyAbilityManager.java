@@ -188,6 +188,10 @@ public final class GlizzyAbilityManager implements Listener {
     public void onAbilityMenuClick(InventoryClickEvent event) {
         if (event.getView().getTitle().equals(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery")) {
             event.setCancelled(true);
+            if (event.getRawSlot() == 49 && event.getWhoClicked() instanceof Player player
+                    && plugin instanceof GlizziesPlugin glizzies) {
+                glizzies.openMenu(player);
+            }
         }
     }
 
@@ -247,6 +251,9 @@ public final class GlizzyAbilityManager implements Listener {
 
     public void openMenu(Player player) {
         Inventory inventory = Bukkit.createInventory(null, 54, Component.text(ChatColor.DARK_PURPLE + "Glizzy Abilities & Mastery"));
+        ItemStack pane = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
+        ItemMeta paneMeta = pane.getItemMeta(); paneMeta.setDisplayName(" "); pane.setItemMeta(paneMeta);
+        for (int slot = 0; slot < 54; slot++) inventory.setItem(slot, pane);
         int[] slots = {10, 11, 12, 13, 14, 15, 28, 29, 30, 31};
         for (int i = 0; i < VARIANTS.length; i++) {
             String variant = VARIANTS[i];
@@ -266,6 +273,9 @@ public final class GlizzyAbilityManager implements Listener {
             icon.setItemMeta(meta);
             inventory.setItem(slots[i], icon);
         }
+        ItemStack back = new ItemStack(Material.ARROW);
+        ItemMeta backMeta = back.getItemMeta(); backMeta.setDisplayName(ChatColor.YELLOW + "Back to Glizzies 2.0"); back.setItemMeta(backMeta);
+        inventory.setItem(49, back);
         player.openInventory(inventory);
     }
 

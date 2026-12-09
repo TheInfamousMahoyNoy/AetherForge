@@ -181,8 +181,12 @@ public final class GlizzyGunManager implements Listener {
                 }
                 int bars = (int) Math.round(progress * 20);
                 String bar = ChatColor.AQUA + "▰".repeat(bars) + ChatColor.DARK_GRAY + "▱".repeat(20 - bars);
-                player.sendActionBar(Component.text(ChatColor.GOLD + "GLIZZY CHARGE " +
-                        ChatColor.WHITE + bar + ChatColor.YELLOW + " " + Math.round(progress * 100) + "%"));
+                ItemStack loadedAmmo = findAmmo(player);
+                String loadedVariant = getVariant(loadedAmmo);
+                String loadedLabel = loadedVariant == null ? "NO AMMO" : loadedVariant.toUpperCase(Locale.ROOT);
+                player.sendActionBar(Component.text(ChatColor.YELLOW + loadedLabel + ChatColor.DARK_GRAY + " | " +
+                        ChatColor.GOLD + "CHARGE " + ChatColor.WHITE + bar +
+                        ChatColor.YELLOW + " " + Math.round(progress * 100) + "%"));
                 if (state.ticks >= MAX_CHARGE_TICKS) {
                     player.sendActionBar(Component.text(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "FULLY CHARGED! RELEASE TO FIRE"));
                     player.getWorld().spawnParticle(Particle.FLASH, core, 1, 0, 0, 0, 0);

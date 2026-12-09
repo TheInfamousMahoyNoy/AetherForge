@@ -7,7 +7,7 @@ author: MahoyNoy
 commands:
   glizzy:
     description: Glizzy collection, RPG abilities, bosses, rare variants, and leveling.
-    usage: /glizzy [menu|journal|abilities|mastery <variant>|rpg|bosses|boss summon <boss>|give <variant> [amount]]
+    usage: /glizzy [menu|journal|abilities|mastery <variant>|rpg|bosses|boss summon <boss>|gun|give <variant> [amount]]
 permissions:
   glizzies.admin:
     description: Allows admin Glizzy item grants.

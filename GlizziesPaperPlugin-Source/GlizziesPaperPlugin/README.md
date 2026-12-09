@@ -166,6 +166,13 @@ The Glizzy Gun is a custom-model crossbow that launches the actual Glizzy item a
 
 The gun uses the custom item model `glizzies:glizzy_gun`. Add that model to the Glizzies resource pack for its intended appearance. The plugin still functions without the custom model, but it will look like a crossbow.
 
+
+### Charging and shot animation
+
+Right-click with the Glizzy Gun to begin charging. Right-click a second time to release the shot; switching hotbar slots or swapping hands cancels the charge. Charge takes up to 60 ticks (3 seconds), with a live action-bar meter, rising charge sounds, muzzle particles, and a full-charge flash. Every projectile has a trail themed to its ammunition variant.
+
+Shot damage and effect duration scale with charge, up to 2.5× at full charge. A shot charged to at least 75% also creates a small impact blast that damages and knocks back nearby enemies. The blast does not break blocks. One matching Glizzy is consumed when the shot is released.
+
 Commands:
 - `/glizzy gun` — gives an admin a Glizzy Gun for testing.
 - Crafting the recipe is available in the recipe book once discovered through crafting.

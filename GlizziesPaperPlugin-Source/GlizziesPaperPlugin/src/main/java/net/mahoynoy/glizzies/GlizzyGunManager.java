@@ -50,6 +50,7 @@ public final class GlizzyGunManager implements Listener {
     );
     private static final int MAX_CHARGE_TICKS = 60;
     private static final double MAX_POWER_MULTIPLIER = 2.5;
+    private static final double PERFECT_CHARGE_THRESHOLD = 0.999;
 
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
@@ -59,6 +60,7 @@ public final class GlizzyGunManager implements Listener {
 
     private static final class ChargeState {
         int ticks;
+        int notRaisedTicks;
         BukkitRunnable task;
     }
 
@@ -71,7 +73,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private ItemStack createGun() {
-        ItemStack gun = new ItemStack(Material.BOW);
+        ItemStack gun = new ItemStack(Material.TRIDENT);
         ItemMeta meta = gun.getItemMeta();
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY GUN");
         meta.setLore(java.util.List.of(
@@ -79,6 +81,7 @@ public final class GlizzyGunManager implements Listener {
                 ChatColor.YELLOW + "Hold right-click to charge; release to fire.",
                 ChatColor.AQUA + "Longer charge = greater range and power.",
                 ChatColor.AQUA + "Up to 2.5x damage at full charge.",
+                ChatColor.LIGHT_PURPLE + "Perfect charge unlocks GOLDEN TOAST.",
                 ChatColor.DARK_GRAY + "Consumes one Glizzy per shot."
         ));
         meta.setItemModel(new NamespacedKey("glizzies", "glizzy_gun"));
@@ -105,7 +108,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private boolean isGun(ItemStack item) {
-        if (item == null || item.getType() != Material.BOW || !item.hasItemMeta()) return false;
+        if (item == null || item.getType() != Material.TRIDENT || !item.hasItemMeta()) return false;
         return "glizzy_gun".equals(item.getItemMeta().getPersistentDataContainer()
                 .get(kindKey, PersistentDataType.STRING));
     }
@@ -137,7 +140,7 @@ public final class GlizzyGunManager implements Listener {
 
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        if (player.hasCooldown(Material.BOW)) {
+        if (player.hasCooldown(Material.TRIDENT)) {
             event.setCancelled(true);
             return;
         }
@@ -171,9 +174,15 @@ private void beginCharge(Player player) {
                     return;
                 }
                 if (!player.isHandRaised()) {
-                    fireChargedShot(player, state.ticks);
+                    // Give the server a few ticks to enter the trident-style use state after right-click.
+                    if (state.ticks > 0) {
+                        fireChargedShot(player, state.ticks);
+                    } else if (++state.notRaisedTicks > 3) {
+                        cancelCharge(player, false);
+                    }
                     return;
                 }
+                state.notRaisedTicks = 0;
                 state.ticks = Math.min(MAX_CHARGE_TICKS, state.ticks + 1);
                 double progress = state.ticks / (double) MAX_CHARGE_TICKS;
                 Location eye = player.getEyeLocation();
@@ -238,7 +247,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             display.setRotation(player.getLocation().getYaw(), player.getLocation().getPitch());
         });
         startGlizzyFlight(projectile, player, velocity, variant, charge);
-        player.setCooldown(Material.BOW, 8);
+        player.setCooldown(Material.TRIDENT, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
         player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(
@@ -258,7 +267,7 @@ private void fireChargedShot(Player player, int heldTicks) {
     }
 
     @EventHandler
-    public void onNativeBowLaunch(PlayerLaunchProjectileEvent event) {
+    public void onNativeProjectileLaunch(PlayerLaunchProjectileEvent event) {
         if (isGun(event.getItemStack())) {
             event.setCancelled(true);
             event.setShouldConsume(false);
@@ -306,6 +315,7 @@ private void fireChargedShot(Player player, int heldTicks) {
                 if (hitBlock) {
                     Location impact = blockHit.getHitPosition().toLocation(display.getWorld());
                     applyImpactEffect(variant, shooter, impact, 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge);
+                    if (charge >= PERFECT_CHARGE_THRESHOLD) applyGoldenToast(impact, shooter, null);
                     display.remove();
                     cancel();
                     return;
@@ -331,6 +341,10 @@ private void fireChargedShot(Player player, int heldTicks) {
                 };
                 display.getWorld().spawnParticle(trail, current, 2 + (int) (charge * 7),
                         0.08, 0.08, 0.08, 0.015 + charge * 0.04);
+                if (charge >= PERFECT_CHARGE_THRESHOLD) {
+                    display.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, current, 2, 0.1, 0.1, 0.1, 0.02);
+                    display.getWorld().spawnParticle(Particle.END_ROD, current, 2, 0.08, 0.08, 0.08, 0.01);
+                }
                 if (charge >= 0.75) {
                     display.getWorld().spawnParticle(Particle.END_ROD, current, 1, 0.04, 0.04, 0.04, 0.01);
                 }
@@ -343,6 +357,7 @@ private void fireChargedShot(Player player, int heldTicks) {
         double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         if (target != shooter) {
             applyVariantEffect(variant, shooter, target, impact, power);
+            if (charge >= PERFECT_CHARGE_THRESHOLD) applyGoldenToast(impact, shooter, target);
             if (charge >= 0.75) {
                 impact.getWorld().spawnParticle(Particle.EXPLOSION, impact, 1, 0.2, 0.2, 0.2, 0);
                 impact.getWorld().playSound(impact, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.25f);
@@ -357,6 +372,26 @@ private void fireChargedShot(Player player, int heldTicks) {
                 }
             }
         }
+    }
+
+    /** 2.0 surprise: a perfect charge triggers Golden Toast, a radiant, block-safe splash burst. */
+    private void applyGoldenToast(Location impact, Player shooter, LivingEntity directTarget) {
+        impact.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, impact, 48, 0.8, 0.65, 0.8, 0.12);
+        impact.getWorld().spawnParticle(Particle.END_ROD, impact, 36, 0.9, 0.75, 0.9, 0.08);
+        impact.getWorld().spawnParticle(Particle.FIREWORK, impact, 18, 0.7, 0.6, 0.7, 0.04);
+        impact.getWorld().playSound(impact, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.35f);
+        for (Entity nearby : impact.getWorld().getNearbyEntities(impact, 4.0, 3.0, 4.0)) {
+            if (!(nearby instanceof LivingEntity living) || living == shooter) continue;
+            double bonusDamage = living == directTarget ? 6.0 : 4.0;
+            living.damage(bonusDamage, shooter);
+            living.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 100, 0, true, true, true));
+            if (living != directTarget) {
+                Vector knockback = living.getLocation().toVector().subtract(impact.toVector()).normalize().multiply(0.7);
+                knockback.setY(0.35);
+                living.setVelocity(living.getVelocity().add(knockback));
+            }
+        }
+        shooter.sendMessage(ChatColor.GOLD + "✦ GOLDEN TOAST! " + ChatColor.YELLOW + "Perfect charge detonated a radiant Glizzy burst!");
     }
 
     private void stopCharge(Player player) {

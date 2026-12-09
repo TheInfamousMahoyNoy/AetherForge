@@ -520,7 +520,12 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         p.openInventory(inv);
     }
 
-    private void fillMenu(Inventory inv) {\n        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());\n        for (int slot = 0; slot < inv.getSize(); slot++) inv.setItem(slot, pane);\n    }\n\n    private void addNavigation(Inventory inv) {
+    private void fillMenu(Inventory inv) {
+        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int slot = 0; slot < inv.getSize(); slot++) inv.setItem(slot, pane);
+    }
+
+    private void addNavigation(Inventory inv) {
         ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int slot = 45; slot < 54; slot++) inv.setItem(slot, pane);
         inv.setItem(45, menuItem(Material.CHEST, ChatColor.GOLD + "Compendium", List.of(ChatColor.GRAY + "Browse Glizzy discoveries")));

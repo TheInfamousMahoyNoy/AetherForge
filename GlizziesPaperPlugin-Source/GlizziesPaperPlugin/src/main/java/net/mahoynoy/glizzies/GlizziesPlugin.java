@@ -136,6 +136,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(v.color + "" + ChatColor.BOLD + v.name);
         meta.setLore(List.of(ChatColor.GRAY + v.title, ChatColor.DARK_GRAY + v.description,
+                ChatColor.GOLD + "POWER RANK " + (v.ordinal() + 1) + " / 11",
                 ChatColor.GOLD + "✦ " + ChatColor.YELLOW + "A legendary meal",
                 ChatColor.GRAY + "Eat to unleash its power."));
         meta.setItemModel(new NamespacedKey("glizzies", v.key));
@@ -155,8 +156,11 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         ItemStack item = new ItemStack(material, amount);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(v.color + "" + ChatColor.BOLD + v.name + " " + piece);
+        int protection = 2 + v.ordinal();
         meta.setLore(List.of(ChatColor.GRAY + "Armor forged from a legendary " + v.name + ".",
-                ChatColor.GOLD + "Grillmaster's armor", ChatColor.YELLOW + "Variant: " + v.name));
+                ChatColor.GOLD + "POWER RANK " + (v.ordinal() + 1) + " / 11",
+                ChatColor.GOLD + "Grillmaster's armor", ChatColor.YELLOW + "Variant: " + v.name,
+                ChatColor.GRAY + "Protection " + protection + " • Unbreaking V • Mending"));
         meta.setItemModel(new NamespacedKey("glizzies", v.key + "_" + piece));
         EquipmentSlot armorSlot = switch (piece) {
             case "helmet" -> EquipmentSlot.HEAD;
@@ -167,7 +171,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, v.key);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
         meta.getPersistentDataContainer().set(armorPieceKey, PersistentDataType.STRING, piece);
-        meta.addEnchant(Enchantment.PROTECTION, 6, true);
+        meta.addEnchant(Enchantment.PROTECTION, protection, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
         item.setItemMeta(meta);

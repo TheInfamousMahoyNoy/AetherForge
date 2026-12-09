@@ -1,4 +1,4 @@
-# Glizzies 2.0 — Paper 26.3
+# Glizzies 2.0.2 — Paper 26.3
 
 Adds six craftable, edible hotdog variants with custom textures and wildly overpowered buffs.
 
@@ -59,7 +59,7 @@ The resource pack uses Minecraft Java 26.3 resource pack format 97.1.
 
 Requires Java 25 and Gradle 8.14+.
 
-Run `gradle build` from this folder. The plugin JAR is written to `build/libs/Glizzies-2.0.0.jar`.
+Run `gradle build` from this folder. The plugin JAR is written to `build/libs/Glizzies-2.0.2.jar`.
 
 
 ## RPG abilities (2.0 branch)
@@ -141,7 +141,7 @@ The cumulative XP requirement for level N is `50 × N × (N - 1)`. Each level in
 
 ## Glizzy Gun
 
-The Glizzy Gun is a custom-model trident-based weapon that launches the actual Glizzy item as a custom projectile. It has no arrow ammunition and does not fire a vanilla arrow or trident. Each shot consumes one Glizzy from the player's inventory, and the projectile's variant determines its impact effect.
+The Glizzy Gun is a custom-model bow-based weapon that launches the actual Glizzy item as a custom projectile. It has no arrow ammunition and does not fire a vanilla arrow or trident. Each shot consumes one Glizzy from the player's inventory, and the projectile's variant determines its impact effect.
 
 | Ammunition | Projectile effect |
 |---|---|
@@ -169,7 +169,7 @@ The gun uses the custom item model `glizzies:glizzy_gun`. Add that model to the 
 
 ### Charging and shot animation
 
-Hold right-click with the Glizzy Gun to charge, then release to fire. Switching hotbar slots or swapping hands cancels the charge. Charge takes up to 60 ticks (3 seconds), with a live action-bar meter, rising charge sounds, muzzle particles, and a full-charge flash. The Glizzy Gun uses a trident-style hold action so it can detect release without requiring arrows.
+Hold right-click with the Glizzy Gun to charge, then release to fire. Switching hotbar slots or swapping hands cancels the charge. Charge takes up to 60 ticks (3 seconds), with a live action-bar meter, rising charge sounds, muzzle particles, and a full-charge flash. The Glizzy Gun uses the bow's familiar draw animation for charging. Its vanilla arrow launch is cancelled; releasing the draw fires the custom Glizzy projectile instead. This works in creative and survival without requiring arrows.
 
 Shot damage and effect duration scale with charge, up to 2.5× at full charge. Projectile speed and range increase with charge; Glizzy projectiles fly in a straight line without gravity. A shot charged to at least 75% also creates a small impact blast that damages and knocks back nearby enemies. The blast does not break blocks. **2.0 surprise — Golden Toast:** reach 100% charge to trigger a radiant bonus burst on impact, dealing extra splash damage, briefly glowing nearby enemies, and adding a special golden particle-and-sound payoff. It never breaks blocks. One matching Glizzy is consumed when the shot is released.
 

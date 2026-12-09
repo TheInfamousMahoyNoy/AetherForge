@@ -73,7 +73,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private ItemStack createGun() {
-        ItemStack gun = new ItemStack(Material.TRIDENT);
+        ItemStack gun = new ItemStack(Material.BOW);
         ItemMeta meta = gun.getItemMeta();
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY GUN");
         meta.setLore(java.util.List.of(
@@ -108,7 +108,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private boolean isGun(ItemStack item) {
-        if (item == null || item.getType() != Material.TRIDENT || !item.hasItemMeta()) return false;
+        if (item == null || item.getType() != Material.BOW || !item.hasItemMeta()) return false;
         return "glizzy_gun".equals(item.getItemMeta().getPersistentDataContainer()
                 .get(kindKey, PersistentDataType.STRING));
     }
@@ -140,7 +140,7 @@ public final class GlizzyGunManager implements Listener {
 
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        if (player.hasCooldown(Material.TRIDENT)) {
+        if (player.hasCooldown(Material.BOW)) {
             event.setCancelled(true);
             return;
         }
@@ -174,7 +174,7 @@ private void beginCharge(Player player) {
                     return;
                 }
                 if (!player.isHandRaised()) {
-                    // Give the server a few ticks to enter the trident-style use state after right-click.
+                    // Give the server a few ticks to enter the bow draw state after right-click.
                     if (state.ticks > 0) {
                         fireChargedShot(player, state.ticks);
                     } else if (++state.notRaisedTicks > 3) {
@@ -247,7 +247,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             display.setRotation(player.getLocation().getYaw(), player.getLocation().getPitch());
         });
         startGlizzyFlight(projectile, player, velocity, variant, charge);
-        player.setCooldown(Material.TRIDENT, 8);
+        player.setCooldown(Material.BOW, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
         player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(

@@ -14,6 +14,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
@@ -62,6 +63,11 @@ public final class GlizzyGunManager implements Listener {
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "glizzy_gun");
         gun.setItemMeta(meta);
         return gun;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        event.getPlayer().discoverRecipe(gunRecipeKey);
     }
 
     private void registerRecipe() {
@@ -203,7 +209,7 @@ public final class GlizzyGunManager implements Listener {
                 location.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, location, 24, 0.4, 0.4, 0.4, 0.03);
             }
             case "holy" -> {
-                target.damage(target.getType().name().contains("UNDEAD") ? 12.0 : 3.0, shooter);
+                target.damage(target instanceof org.bukkit.entity.Monster ? 12.0 : 3.0, shooter);
                 target.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 120, 0, true, true, true));
                 shooter.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.END_ROD, location, 24, 0.35, 0.35, 0.35, 0.04);

@@ -260,7 +260,7 @@ public final class GlizzyRpgExpansion implements Listener {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + names[index]);
         meta.setLore(List.of(ChatColor.GRAY + "A relic that calls forth " + BOSS_NAMES[index] + ".",
-                ChatColor.YELLOW + "Use on a solid block in the required hunt location.",
+                ChatColor.YELLOW + "Use on the matching altar block in the required hunt location.",
                 ChatColor.DARK_GRAY + "Glizzies 2.0 Boss Hunt"));
         meta.getPersistentDataContainer().set(bossSigilKey, PersistentDataType.STRING, BOSS_IDS[index]);
         item.setItemMeta(meta);
@@ -295,6 +295,11 @@ public final class GlizzyRpgExpansion implements Listener {
         Location anchor = clicked.getLocation();
         if (!isHuntLocation(index, anchor)) {
             player.sendMessage(ChatColor.RED + "This sigil can only be activated in its boss's hunt location. Use /glizzy bosses for clues.");
+            return;
+        }
+        Material[] altars = {Material.OBSIDIAN, Material.BLUE_ICE, Material.MAGMA_BLOCK, Material.END_STONE};
+        if (clicked.getType() != altars[index]) {
+            player.sendMessage(ChatColor.RED + "This sigil requires an altar made from " + altars[index].name().replace('_', ' ').toLowerCase(Locale.ROOT) + ".");
             return;
         }
         Block spawnBlock = clicked.getRelative(BlockFace.UP);
@@ -381,7 +386,7 @@ public final class GlizzyRpgExpansion implements Listener {
         defeated.getWorld().dropItemNaturally(defeated.getLocation(), sigil);
         killer.sendMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "BOSS SIGIL FOUND! "
                 + ChatColor.YELLOW + "You found " + sigil.getItemMeta().getDisplayName()
-                + ChatColor.GRAY + ". Use it on a solid block in the correct location.");
+                + ChatColor.GRAY + ". Use it on the matching altar block in the correct location.");
         killer.playSound(killer.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
     }
 

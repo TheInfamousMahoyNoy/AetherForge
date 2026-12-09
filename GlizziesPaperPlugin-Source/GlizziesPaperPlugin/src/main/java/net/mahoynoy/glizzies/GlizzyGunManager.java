@@ -230,7 +230,6 @@ public final class GlizzyGunManager implements Listener {
     public void onStopUsing(PlayerStopUsingItemEvent event) {
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        event.setCancelled(false);
         fireChargedShot(player, event.getTicksHeldFor());
     }
 

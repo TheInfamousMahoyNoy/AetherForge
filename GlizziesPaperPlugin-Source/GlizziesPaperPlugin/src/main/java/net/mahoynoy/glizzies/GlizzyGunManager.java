@@ -152,7 +152,8 @@ public final class GlizzyGunManager implements Listener {
         beginCharge(player);
     }
 
-    private void beginCharge(Player player) {
+private void beginCharge(Player player) {
+        if (charging.containsKey(player.getUniqueId())) return;
         ChargeState state = new ChargeState();
         charging.put(player.getUniqueId(), state);
         player.sendMessage(ChatColor.GOLD + "Charging Glizzy Gun — release to fire!");
@@ -161,8 +162,16 @@ public final class GlizzyGunManager implements Listener {
         state.task = new BukkitRunnable() {
             @Override
             public void run() {
+                if (!charging.containsKey(player.getUniqueId())) {
+                    cancel();
+                    return;
+                }
                 if (!player.isOnline() || !isGun(player.getInventory().getItemInMainHand())) {
                     cancelCharge(player, false);
+                    return;
+                }
+                if (!player.isHandRaised()) {
+                    fireChargedShot(player, state.ticks);
                     return;
                 }
                 state.ticks = Math.min(MAX_CHARGE_TICKS, state.ticks + 1);
@@ -195,15 +204,19 @@ public final class GlizzyGunManager implements Listener {
         state.task.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void fireChargedShot(Player player, int heldTicks) {
-        stopCharge(player);
+private void fireChargedShot(Player player, int heldTicks) {
+        ChargeState state = charging.remove(player.getUniqueId());
+        if (state == null) return;
+        if (state.task != null) state.task.cancel();
+
+        int ticks = Math.max(heldTicks, state.ticks);
         ItemStack ammo = findAmmo(player);
         if (ammo == null) {
             player.sendMessage(ChatColor.RED + "No Glizzies left to fire!");
             return;
         }
 
-        double charge = Math.min(1.0, Math.max(0, heldTicks) / (double) MAX_CHARGE_TICKS);
+        double charge = Math.min(1.0, Math.max(0, ticks) / (double) MAX_CHARGE_TICKS);
         double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         String variant = getVariant(ammo);
         ItemStack projectileItem = ammo.clone();
@@ -239,7 +252,9 @@ public final class GlizzyGunManager implements Listener {
     public void onStopUsing(PlayerStopUsingItemEvent event) {
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        fireChargedShot(player, event.getTicksHeldFor());
+        ChargeState state = charging.get(player.getUniqueId());
+        int ticks = state != null ? Math.max(event.getTicksHeldFor(), state.ticks) : event.getTicksHeldFor();
+        fireChargedShot(player, ticks);
     }
 
     @EventHandler

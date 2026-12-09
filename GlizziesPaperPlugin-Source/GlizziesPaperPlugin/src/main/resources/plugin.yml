@@ -2,7 +2,7 @@ name: Glizzies
 version: '${version}'
 main: net.mahoynoy.glizzies.GlizziesPlugin
 api-version: '26.3'
-description: The Lost Grillmaster — six legendary Glizzies, recipes, powers, and quests.
+description: Glizzies 2.0 — ten legendary variants, quests, bosses, abilities, and RPG progression.
 author: MahoyNoy
 commands:
   glizzy:

@@ -442,42 +442,7 @@ public final class GlizzyRpgExpansion implements Listener {
     }
 
     @EventHandler
-    public void onNewVariantEat(PlayerItemConsumeEvent event) {
-        ItemStack item = event.getItem();
-        if (!item.hasItemMeta()) return;
-        String kind = item.getItemMeta().getPersistentDataContainer().get(kindKey, PersistentDataType.STRING);
-        String variant = item.getItemMeta().getPersistentDataContainer().get(variantKey, PersistentDataType.STRING);
-        int index = indexOf(variant);
-        if (!"glizzy".equals(kind) || index < 0) return;
-        Player player = event.getPlayer();
-        double rankPower = 0.50 + ((index + 6) * 0.15); // RPG variants occupy ranks 7-11.
-        player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + 4.0 * rankPower));
-        player.setFoodLevel(20);
-        player.setSaturation(20f);
-        switch (index) {
-            case 0 -> player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, (int) (20 * 30 * rankPower), 0, true, true, true));
-            case 1 -> player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, (int) (20 * 30 * rankPower), 1, true, true, true));
-            case 2 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, (int) (20 * 30 * rankPower), 1, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, (int) (20 * 30 * rankPower), 0, true, true, true));
-            }
-            case 3 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 20 * 60, 2, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 60, 0, true, true, true));
-            }
-            case 4 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, (int) (20 * 30 * rankPower), Math.min(2, (int) rankPower), true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, (int) (20 * 30 * rankPower), Math.min(1, (int) rankPower), true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, (int) (20 * 30 * rankPower), Math.min(1, (int) rankPower), true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 60 * 3, 1, true, true, true));
-            }
-            case 5 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 20 * 60, 2, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20 * 60, 1, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 60, 1, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 60, 1, true, true, true));
-            }
-        }\n        int rank = index + 7;\n        player.sendTitle(ChatColor.GOLD + "GLIZZY FEAST", ChatColor.LIGHT_PURPLE + NEW_NAMES[index] + ChatColor.GRAY + " • Rank " + rank + "/11", 5, 35, 10);\n        player.sendMessage(ChatColor.GOLD + "✦ GLIZZY FEAST " + ChatColor.DARK_GRAY + "» " + ChatColor.LIGHT_PURPLE + NEW_NAMES[index] + ChatColor.GRAY + " • Rank " + rank + "/11 • Power " + String.format(Locale.US, "%.2fx", rankPower) + ".");\n    }\n\n    public void castNewAbility(Player player, String variant, int level, double power) {
+        public void castNewAbility(Player player, String variant, int level, double power) {
         int index = indexOf(variant);
         if (index < 0) return;
         Location center = player.getLocation();

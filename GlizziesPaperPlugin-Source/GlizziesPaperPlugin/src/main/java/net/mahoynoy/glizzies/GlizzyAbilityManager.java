@@ -268,7 +268,7 @@ public final class GlizzyAbilityManager implements Listener {
         ItemStack pane = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
         ItemMeta paneMeta = pane.getItemMeta(); paneMeta.setDisplayName(" "); pane.setItemMeta(paneMeta);
         for (int slot = 0; slot < 54; slot++) inventory.setItem(slot, pane);
-        int[] slots = {10, 11, 12, 13, 14, 15, 28, 29, 30, 31};
+        int[] slots = {10, 11, 12, 13, 14, 15, 28, 29, 30, 31, 32};
         for (int i = 0; i < VARIANTS.length; i++) {
             String variant = VARIANTS[i];
             int xp = plugin.getConfig().getInt(path(player, "mastery." + variant + ".xp"), 0);
@@ -300,7 +300,7 @@ public final class GlizzyAbilityManager implements Listener {
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("mastery")) {
             if (args.length < 2 || indexOf(args[1]) < 0) {
-                player.sendMessage(ChatColor.YELLOW + "Usage: /glizzy mastery <classic|spicy|frost|electric|inferno|cosmic|shadow|toxic|holy|ancient>");
+                player.sendMessage(ChatColor.YELLOW + "Usage: /glizzy mastery <classic|spicy|frost|electric|inferno|cosmic|shadow|toxic|holy|ancient|super_bratwurst>");
                 return true;
             }
             String variant = args[1].toLowerCase(Locale.ROOT);

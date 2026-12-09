@@ -137,3 +137,35 @@ The cumulative XP requirement for level N is `50 × N × (N - 1)`. Each level in
 
 - `/glizzy rpg` — show adventurer level, XP, and health bonus.
 - Existing per-variant mastery remains separate from adventurer level.
+
+
+## Glizzy Gun
+
+The Glizzy Gun is a custom-model crossbow that launches the actual Glizzy item as a snowball-style projectile. Each shot consumes one Glizzy from the player's inventory, and the projectile's variant determines its impact effect.
+
+| Ammunition | Projectile effect |
+|---|---|
+| Classic | Damage and strong knockback |
+| Spicy | Fire damage and burning |
+| Frostbite | Freeze and heavy slowness |
+| Electric | Lightning visual and chain damage |
+| Inferno | Fire damage and a small explosion (no block damage) |
+| Cosmic | Heavy damage and levitation |
+| Shadow | Blindness and Wither |
+| Toxic | Poison and nausea |
+| Holy | Glowing, self-regeneration, and extra damage to undead |
+| Ancient | Heavy slowness and weakness |
+
+### Glizzy Gun crafting recipe
+
+```
+[Iron Ingot] [Redstone]   [Iron Ingot]
+[Iron Nugget] [Crossbow]  [Iron Nugget]
+[   Empty   ] [Cooked Porkchop] [Empty]
+```
+
+The gun uses the custom item model `glizzies:glizzy_gun`. Add that model to the Glizzies resource pack for its intended appearance. The plugin still functions without the custom model, but it will look like a crossbow.
+
+Commands:
+- `/glizzy gun` — gives an admin a Glizzy Gun for testing.
+- Crafting the recipe is available in the recipe book once discovered through crafting.

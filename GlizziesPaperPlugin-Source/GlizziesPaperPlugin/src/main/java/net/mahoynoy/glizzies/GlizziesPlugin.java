@@ -421,21 +421,29 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
             meta.setLore(found
                     ? List.of(ChatColor.GREEN + "DISCOVERED", ChatColor.GRAY + v.description,
                             ChatColor.YELLOW + "Recipe ingredient: " + v.ingredient,
-                            ChatColor.DARK_GRAY + "Armor can be forged from this Glizzy.")
+                            ChatColor.GREEN + "Armor: Helmet, Chestplate, Leggings, Boots",
+                            ChatColor.GRAY + "Craft each piece using this exact Glizzy.")
                     : List.of(ChatColor.RED + "NOT YET DISCOVERED", ChatColor.GRAY + v.description,
                             ChatColor.YELLOW + "Objective: " + v.objective));
             icon.setItemMeta(meta);
             inv.setItem(slots[i], icon);
         }
+        inv.setItem(22, menuItem(Material.ANVIL, ChatColor.GOLD + "" + ChatColor.BOLD + "TEN VARIANTS • TEN ARMOR SETS",
+                List.of(ChatColor.GRAY + "Every Glizzy can forge its own four-piece netherite set.",
+                        ChatColor.YELLOW + "Use the matching Glizzy in the armor crafting pattern.",
+                        ChatColor.GREEN + "All ten sets use Protection VI, Unbreaking V, and Mending.")));
         String[] extra = {"shadow", "toxic", "holy", "ancient"};
-        Material[] extraIcons = {Material.ENDER_EYE, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
         String[] extraLore = {"Umbral Drain", "Plague Bloom", "Sanctuary", "Chrono Break"};
+        String[] bossRewards = {"The Void Devourer", "The Infernal Chef", "The Frost King", "The Lost Grillmaster"};
         for (int i = 0; i < extra.length; i++) {
             ItemStack icon = rpgExpansion.createGlizzy(extra[i], 1);
             ItemMeta meta = icon.getItemMeta();
-            meta.setLore(List.of(ChatColor.LIGHT_PURPLE + "RPG RELIC",
+            meta.setLore(List.of(ChatColor.LIGHT_PURPLE + "RPG BOSS RELIC",
                     ChatColor.GRAY + "Ability: " + extraLore[i],
-                    ChatColor.YELLOW + "Boss reward variant"));
+                    ChatColor.YELLOW + "Guaranteed reward: " + bossRewards[i],
+                    ChatColor.GREEN + "Armor: Helmet, Chestplate, Leggings, Boots",
+                    ChatColor.GRAY + "Craft each piece using this exact Glizzy.",
+                    ChatColor.DARK_GRAY + "Recipe keys: glizzies:armor_" + extra[i] + "_*"));
             icon.setItemMeta(meta);
             inv.setItem(28 + i, icon);
         }

@@ -184,13 +184,6 @@ private void beginCharge(Player player) {
                 state.notRaisedTicks = 0;
                 state.ticks = Math.min(MAX_CHARGE_TICKS, state.ticks + 1);
                 double progress = state.ticks / (double) MAX_CHARGE_TICKS;
-                Location eye = player.getEyeLocation();
-                Vector forward = eye.getDirection().normalize();
-                Location core = eye.clone().add(forward.multiply(0.9));
-                Particle particle = progress >= 1.0 ? Particle.END_ROD : Particle.ELECTRIC_SPARK;
-                player.getWorld().spawnParticle(particle, core, 3 + (int) (progress * 7),
-                        0.12 + progress * 0.22, 0.12 + progress * 0.22, 0.12 + progress * 0.22, 0.015);
-                player.getWorld().spawnParticle(Particle.ENCHANT, core, 2, 0.22, 0.22, 0.22, 0.5);
                 if (state.ticks % 10 == 0) {
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME,
                             0.35f + (float) progress * 0.35f, 0.8f + (float) progress * 1.2f);
@@ -205,7 +198,6 @@ private void beginCharge(Player player) {
                         ChatColor.YELLOW + " " + Math.round(progress * 100) + "%"));
                 if (state.ticks >= MAX_CHARGE_TICKS) {
                     player.sendActionBar(Component.text(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "FULLY CHARGED! RELEASE TO FIRE"));
-                    player.getWorld().spawnParticle(Particle.FLASH, core, 1, 0, 0, 0, 0);
                 }
             }
         };
@@ -249,8 +241,6 @@ private void fireChargedShot(Player player, int heldTicks) {
         player.setCooldown(Material.SPYGLASS, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
-        player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(
-                player.getEyeLocation().getDirection().multiply(0.8)), 1);
         player.sendMessage(ChatColor.GOLD + "FIRED " + ChatColor.YELLOW + variant.toUpperCase(Locale.ROOT)
                 + ChatColor.GOLD + " GLIZZY — " + ChatColor.LIGHT_PURPLE
                 + Math.round(power * 100) + "% POWER, " + Math.round(speed * 10) / 10.0 + " SPEED!");

@@ -31,8 +31,8 @@ import java.util.List;
 import java.util.Locale;
 
 public final class GlizzyAbilityManager implements Listener {
-    private static final String[] VARIANTS = {"classic", "spicy", "frost", "electric", "inferno", "cosmic", "shadow", "toxic", "holy", "ancient"};
-    private static final String[] NAMES = {"Second Wind", "Rage Mode", "Absolute Zero", "Chain Reaction", "Hellfire", "Gravity Collapse", "Umbral Drain", "Plague Bloom", "Sanctuary", "Chrono Break"};
+    private static final String[] VARIANTS = {"classic", "spicy", "frost", "electric", "inferno", "cosmic", "shadow", "toxic", "holy", "ancient", "super_bratwurst"};
+    private static final String[] NAMES = {"Second Wind", "Rage Mode", "Absolute Zero", "Chain Reaction", "Hellfire", "Gravity Collapse", "Umbral Drain", "Plague Bloom", "Sanctuary", "Chrono Break", "Grand Feast"};
     private static final String[] DESCRIPTIONS = {
             "Restore yourself and nearby allies, then gain a defensive surge.",
             "Enter a berserker state and empower your next moments of combat.",
@@ -43,9 +43,10 @@ public final class GlizzyAbilityManager implements Listener {
             "Turn invisible, empower yourself, and drain nearby foes.",
             "Spread poison and weakness through nearby monsters.",
             "Restore yourself and allies with a protective blessing.",
-            "Accelerate yourself while slowing and damaging nearby foes."
+            "Accelerate yourself while slowing and damaging nearby foes.",
+            "Unleash every kitchen secret: heal, empower, and devastate nearby foes."
     };
-    private static final int[] COOLDOWNS = {45, 60, 45, 35, 60, 90, 55, 50, 65, 75};
+    private static final int[] COOLDOWNS = {45, 60, 45, 35, 60, 90, 55, 50, 65, 75, 120};
     private static final int[] XP_THRESHOLDS = {0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700};
 
     private final JavaPlugin plugin;
@@ -88,20 +89,23 @@ public final class GlizzyAbilityManager implements Listener {
         int level = masteryLevel(player, variant);
         plugin.getConfig().set(path(player, "lastAbilityVariant"), variant);
         plugin.getConfig().set(path(player, "lastAbilityAt"), now);
+        double rankPower = 0.50 + (index * 0.15); // Rank 1 = 0.50x; Rank 11 = 2.00x.
+        double masteryPower = 1.0 + (level - 1) * 0.06;
+        double totalPower = rankPower * masteryPower;
         int cooldown = Math.max(10, (int) Math.ceil(COOLDOWNS[index] * (1.0 - (level - 1) * 0.015)));
         plugin.getConfig().set(path(player, "abilityCooldowns." + variant), now + cooldown * 1000L);
-        if (index < 6) cast(player, index, level);
-        else rpgExpansion.castNewAbility(player, variant, level);
+        if (index < 6) cast(player, index, level, totalPower);
+        else rpgExpansion.castNewAbility(player, variant, level, totalPower);
         addMasteryXp(player, variant, 20, "used " + NAMES[index]);
         rpgExpansion.awardAbilityXp(player, 15);
-        player.sendActionBar(Component.text(ChatColor.GOLD + NAMES[index] + ChatColor.GRAY + " • " + cooldown + "s cooldown"));
+        player.sendActionBar(Component.text(ChatColor.GOLD + "RANK " + (index + 1) + "/11 " + ChatColor.YELLOW + NAMES[index] + ChatColor.GRAY + " • " + cooldown + "s cooldown"));
+        player.sendMessage(ChatColor.GOLD + "✦ GLIZZY ABILITY " + ChatColor.DARK_GRAY + "» " + ChatColor.YELLOW + NAMES[index] + ChatColor.GRAY + " • Rank " + (index + 1) + "/11 • Power " + String.format(Locale.US, "%.2fx", totalPower));
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.65f, 1.35f);
         plugin.saveConfig();
     }
 
-    private void cast(Player player, int index, int level) {
+    private void cast(Player player, int index, int level, double power) {
         Location center = player.getLocation();
-        double power = 1.0 + (level - 1) * 0.06;
         switch (index) {
             case 0 -> {
                 double heal = Math.min(player.getMaxHealth() - player.getHealth(), 4.0 + level * 0.5);
@@ -167,6 +171,16 @@ public final class GlizzyAbilityManager implements Listener {
                 center.getWorld().spawnParticle(Particle.PORTAL, center, 100, 3.5, 2, 3.5, 0.8);
                 center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 50, 2.5, 1.5, 2.5, 0.4);
                 player.sendMessage(ChatColor.LIGHT_PURPLE + "Gravity Collapse pulled " + pulled + " monsters into the void.");
+            }
+            case 10 -> {
+                player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + Math.min(player.getMaxHealth() - player.getHealth(), 6.0 * power)));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 200 + level * 20, 2, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 200 + level * 20, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 200 + level * 20, 1, true, true, true));
+                int hits = damageMonsters(player, 10.0 * power, 12.0, Particle.TOTEM_OF_UNDYING, true);
+                center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center, 100, 3, 2, 3, 0.2);
+                center.getWorld().playSound(center, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.7f);
+                player.sendMessage(ChatColor.LIGHT_PURPLE + "Grand Feast restored you and struck " + hits + " nearby monsters.");
             }
             default -> { }
         }

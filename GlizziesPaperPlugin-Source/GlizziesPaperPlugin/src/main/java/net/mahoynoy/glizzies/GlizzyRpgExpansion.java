@@ -477,10 +477,7 @@ public final class GlizzyRpgExpansion implements Listener {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 60, 1, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 60, 1, true, true, true));
             }
-        }
-    }
-
-    public void castNewAbility(Player player, String variant, int level, double power) {
+        }\n        int rank = index + 7;\n        player.sendTitle(ChatColor.GOLD + "GLIZZY FEAST", ChatColor.LIGHT_PURPLE + NEW_NAMES[index] + ChatColor.GRAY + " • Rank " + rank + "/11", 5, 35, 10);\n        player.sendMessage(ChatColor.GOLD + "✦ GLIZZY FEAST " + ChatColor.DARK_GRAY + "» " + ChatColor.LIGHT_PURPLE + NEW_NAMES[index] + ChatColor.GRAY + " • Rank " + rank + "/11 • Power " + String.format(Locale.US, "%.2fx", rankPower) + ".");\n    }\n\n    public void castNewAbility(Player player, String variant, int level, double power) {
         int index = indexOf(variant);
         if (index < 0) return;
         Location center = player.getLocation();

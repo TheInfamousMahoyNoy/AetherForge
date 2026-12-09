@@ -486,10 +486,10 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
                 "Hunt Endermen in the End for a rare sigil."
         };
         String[] activate = {
-                "Use the sigil on a solid Nether block.",
-                "Use the sigil on a solid block in a snowy biome.",
-                "Use the sigil on a solid Nether block.",
-                "Use the sigil on a solid block in the End."
+                "Activate it on an obsidian altar in the Nether.",
+                "Activate it on a blue-ice altar in a snowy biome.",
+                "Activate it on a magma-block altar in the Nether.",
+                "Activate it on an end-stone altar in the End."
         };
         Material[] icons = {Material.WITHER_SKELETON_SKULL, Material.ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
         for (int i = 0; i < names.length; i++) {

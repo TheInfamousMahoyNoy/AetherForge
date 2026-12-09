@@ -46,6 +46,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey armorPieceKey;
     private GlizzyAbilityManager abilityManager;
     private GlizzyRpgExpansion rpgExpansion;
+    private GlizzyGunManager gunManager;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzies 2.0";
     private static final String COLLECTION_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzy Compendium";
     private static final String RPG_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path";
@@ -104,6 +105,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(rpgExpansion, this);
         abilityManager = new GlizzyAbilityManager(this, rpgExpansion);
         Bukkit.getPluginManager().registerEvents(abilityManager, this);
+        gunManager = new GlizzyGunManager(this);
+        Bukkit.getPluginManager().registerEvents(gunManager, this);
         registerRecipes();
         registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");
@@ -600,6 +603,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage("This command is for players."); return true; }
+        if (gunManager.handleCommand(p, args)) return true;
         if (rpgExpansion.handleCommand(p, args)) return true;
         if (abilityManager.handleCommand(p, args)) return true;
         if (args.length==0 || args[0].equalsIgnoreCase("menu")) { openMenu(p); return true; }

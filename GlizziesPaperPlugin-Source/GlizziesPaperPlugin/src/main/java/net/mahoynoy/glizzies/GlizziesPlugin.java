@@ -445,6 +445,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     private void openRpgMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, RPG_TITLE);
+        fillMenu(inv);
         int xp = getConfig().getInt(path(p, "rpg.xp"), 0);
         int level = 1;
         while (level < 50 && xp >= 100 * level * (level + 1) / 2) level++;
@@ -466,6 +467,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     private void openBossMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, BOSSES_TITLE);
+        fillMenu(inv);
         String[] names = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
         String[] rewards = {"Ancient Glizzy", "Holy Glizzy", "Toxic Glizzy", "Shadow Glizzy"};
         Material[] icons = {Material.WITHER_SKELETON_SKULL, Material.ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
@@ -476,12 +478,13 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
                                     new String[]{"grillmaster", "frost_king", "infernal_chef", "void_devourer"}[i],
                             ChatColor.DARK_GRAY + "Admin permission required to summon.")));
         }
-        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        addNavigation(inv);
         p.openInventory(inv);
     }
 
     private void openAbilitiesMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, ABILITIES_TITLE);
+        fillMenu(inv);
         inv.setItem(10, menuItem(Material.BLAZE_POWDER, ChatColor.RED + "Classic Ability Set",
                 List.of(ChatColor.GRAY + "Sneak + right-click with a Glizzy to cast.",
                         ChatColor.YELLOW + "Mastery: /glizzy mastery <variant>")));
@@ -491,7 +494,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         inv.setItem(16, menuItem(Material.EXPERIENCE_BOTTLE, ChatColor.GREEN + "Ability Progression",
                 List.of(ChatColor.GRAY + "Ability casts award RPG XP.",
                         ChatColor.YELLOW + "View your RPG stats from the main menu.")));
-        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        addNavigation(inv);
         p.openInventory(inv);
     }
 
@@ -517,7 +520,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         p.openInventory(inv);
     }
 
-    private void addNavigation(Inventory inv) {
+    private void fillMenu(Inventory inv) {\n        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());\n        for (int slot = 0; slot < inv.getSize(); slot++) inv.setItem(slot, pane);\n    }\n\n    private void addNavigation(Inventory inv) {
         ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int slot = 45; slot < 54; slot++) inv.setItem(slot, pane);
         inv.setItem(45, menuItem(Material.CHEST, ChatColor.GOLD + "Compendium", List.of(ChatColor.GRAY + "Browse Glizzy discoveries")));

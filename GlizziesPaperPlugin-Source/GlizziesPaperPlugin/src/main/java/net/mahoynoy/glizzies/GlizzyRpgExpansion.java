@@ -154,6 +154,7 @@ public final class GlizzyRpgExpansion implements Listener {
                 "A bite from the dark between stars.",
                 "A dangerously unstable recipe.",
                 "A blessed meal that mends the soul.",
+                "An ancient flavor that bends time.",
                 "The final boss of the butcher counter. It has its own gravitational field."
         };
         ItemStack item = new ItemStack(Material.COOKED_PORKCHOP, Math.max(1, Math.min(64, amount)));
@@ -461,6 +462,12 @@ public final class GlizzyRpgExpansion implements Listener {
             case 3 -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 20 * 60, 2, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 60, 0, true, true, true));
+            }
+            case 4 -> {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 20 * 60 * 3, 2, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20 * 60 * 3, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 60 * 3, 1, true, true, true));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 60 * 3, 1, true, true, true));
             }
         }
     }

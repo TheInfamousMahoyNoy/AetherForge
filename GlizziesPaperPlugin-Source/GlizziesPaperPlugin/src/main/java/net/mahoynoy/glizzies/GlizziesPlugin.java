@@ -275,8 +275,7 @@ public void onJoin(PlayerJoinEvent e) {
                 p.getAdvancementProgress(dragonAdvancement);
 
         if (progress.isDone()) {
-            getConfig().set(path(p, "dragon"), true);
-            saveConfig();
+            grantCosmicDragonReward(p);
         }
     }
 
@@ -349,13 +348,33 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
         Player p = e.getPlayer();
 
-        getConfig().set(path(p, "dragon"), true);
-        saveConfig();
-
-        checkCosmic(p);
+        grantCosmicDragonReward(p);
     }
 }
 
+
+    private void grantCosmicDragonReward(Player p) {
+        getConfig().set(path(p, "dragon"), true);
+        if (!getConfig().getBoolean(path(p, "cosmic.dragon_rewarded"), false)) {
+            unlock(p, Variant.COSMIC);
+            ItemStack reward = createGlizzy(Variant.COSMIC, 1);
+            if (p.getInventory().addItem(reward).isEmpty()) {
+                p.sendMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD
+                        + "DRAGON'S LEGACY! " + ChatColor.YELLOW
+                        + "The Ender Dragon has yielded a Cosmic Glizzy.");
+            } else {
+                p.getWorld().dropItemNaturally(p.getLocation(), reward);
+                p.sendMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD
+                        + "DRAGON'S LEGACY! " + ChatColor.YELLOW
+                        + "Your inventory was full, so the Cosmic Glizzy was dropped at your feet.");
+            }
+            getConfig().set(path(p, "cosmic.dragon_rewarded"), true);
+            saveConfig();
+        } else {
+            saveConfig();
+            checkCosmic(p);
+        }
+    }
 
     private void checkCosmic(Player p) {
         if (getConfig().getBoolean(path(p,"dragon"),false)

@@ -1,7 +1,6 @@
 package net.mahoynoy.glizzies;
 
 import net.kyori.adventure.text.Component;
-import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -73,7 +72,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private ItemStack createGun() {
-        ItemStack gun = new ItemStack(Material.BOW);
+        ItemStack gun = new ItemStack(Material.SPYGLASS);
         ItemMeta meta = gun.getItemMeta();
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY GUN");
         meta.setLore(java.util.List.of(
@@ -108,7 +107,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private boolean isGun(ItemStack item) {
-        if (item == null || item.getType() != Material.BOW || !item.hasItemMeta()) return false;
+        if (item == null || item.getType() != Material.SPYGLASS || !item.hasItemMeta()) return false;
         return "glizzy_gun".equals(item.getItemMeta().getPersistentDataContainer()
                 .get(kindKey, PersistentDataType.STRING));
     }
@@ -140,7 +139,7 @@ public final class GlizzyGunManager implements Listener {
 
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        if (player.hasCooldown(Material.BOW)) {
+        if (player.hasCooldown(Material.SPYGLASS)) {
             event.setCancelled(true);
             return;
         }
@@ -247,7 +246,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             display.setRotation(player.getLocation().getYaw(), player.getLocation().getPitch());
         });
         startGlizzyFlight(projectile, player, velocity, variant, charge);
-        player.setCooldown(Material.BOW, 8);
+        player.setCooldown(Material.SPYGLASS, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
         player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(
@@ -266,13 +265,6 @@ private void fireChargedShot(Player player, int heldTicks) {
         fireChargedShot(player, ticks);
     }
 
-    @EventHandler
-    public void onNativeProjectileLaunch(PlayerLaunchProjectileEvent event) {
-        if (isGun(event.getItemStack())) {
-            event.setCancelled(true);
-            event.setShouldConsume(false);
-        }
-    }
 
     private void startGlizzyFlight(ItemDisplay display, Player shooter, Vector initialVelocity,
                                    String variant, double charge) {

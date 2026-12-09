@@ -2,13 +2,13 @@ name: Glizzies
 version: '${version}'
 main: net.mahoynoy.glizzies.GlizziesPlugin
 api-version: '26.3'
-description: Glizzies 2.0 — ten legendary variants, quests, bosses, abilities, and RPG progression.
+description: Glizzies 2.0 — eleven ranked variants, RPG progression, boss hunts, the Forge, and the Glizzy Gun.
 author: MahoyNoy
 commands:
   glizzy:
-    description: Glizzy collection, RPG abilities, bosses, rare variants, and leveling.
+    description: Glizzies collection, abilities, RPG progression, bosses, Forge, and Glizzy Gun.
     usage: /glizzy [menu|journal|abilities|mastery <variant>|rpg|bosses|boss summon <boss>|gun|give <variant> [amount]]
 permissions:
   glizzies.admin:
-    description: Allows admin Glizzy item grants.
+    description: Allows admin Glizzy item grants and testing tools.
     default: op

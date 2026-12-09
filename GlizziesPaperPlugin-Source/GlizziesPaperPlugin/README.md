@@ -169,9 +169,9 @@ The gun uses the custom item model `glizzies:glizzy_gun`. Add that model to the 
 
 ### Charging and shot animation
 
-Right-click with the Glizzy Gun to begin charging. Right-click a second time to release the shot; switching hotbar slots or swapping hands cancels the charge. Charge takes up to 60 ticks (3 seconds), with a live action-bar meter, rising charge sounds, muzzle particles, and a full-charge flash. Every projectile has a trail themed to its ammunition variant.
+Hold right-click with the Glizzy Gun to charge, then release to fire. Switching hotbar slots or swapping hands cancels the charge. Charge takes up to 60 ticks (3 seconds), with a live action-bar meter, rising charge sounds, muzzle particles, and a full-charge flash. The Glizzy Gun uses a trident-based hold action so it can detect release without requiring arrows.
 
-Shot damage and effect duration scale with charge, up to 2.5× at full charge. A shot charged to at least 75% also creates a small impact blast that damages and knocks back nearby enemies. The blast does not break blocks. One matching Glizzy is consumed when the shot is released.
+Shot damage and effect duration scale with charge, up to 2.5× at full charge. Projectile speed and range increase with charge; Glizzy projectiles fly in a straight line without gravity. A shot charged to at least 75% also creates a small impact blast that damages and knocks back nearby enemies. The blast does not break blocks. One matching Glizzy is consumed when the shot is released.
 
 Commands:
 - `/glizzy gun` — gives an admin a Glizzy Gun for testing.

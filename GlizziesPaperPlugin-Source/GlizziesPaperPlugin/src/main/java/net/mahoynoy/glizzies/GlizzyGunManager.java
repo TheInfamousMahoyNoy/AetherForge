@@ -1,12 +1,15 @@
 package net.mahoynoy.glizzies;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
@@ -14,7 +17,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
@@ -23,28 +29,42 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public final class GlizzyGunManager implements Listener {
     private static final Set<String> VARIANTS = Set.of(
             "classic", "spicy", "frost", "electric", "inferno", "cosmic",
             "shadow", "toxic", "holy", "ancient"
     );
+    private static final int MAX_CHARGE_TICKS = 60;
+    private static final double MAX_POWER_MULTIPLIER = 2.5;
 
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
     private final NamespacedKey projectileVariantKey;
+    private final NamespacedKey projectileChargeKey;
     private final NamespacedKey gunRecipeKey;
+    private final Map<UUID, ChargeState> charging = new HashMap<>();
+
+    private static final class ChargeState {
+        int ticks;
+        BukkitRunnable task;
+    }
 
     public GlizzyGunManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.variantKey = new NamespacedKey(plugin, "variant");
         this.kindKey = new NamespacedKey(plugin, "item_kind");
         this.projectileVariantKey = new NamespacedKey(plugin, "glizzy_projectile_variant");
+        this.projectileChargeKey = new NamespacedKey(plugin, "glizzy_projectile_charge");
         this.gunRecipeKey = new NamespacedKey(plugin, "glizzy_gun");
         registerRecipe();
     }
@@ -55,8 +75,9 @@ public final class GlizzyGunManager implements Listener {
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY GUN");
         meta.setLore(java.util.List.of(
                 ChatColor.GRAY + "A culinary weapon of questionable science.",
-                ChatColor.YELLOW + "Right-click to fire a Glizzy from your inventory.",
-                ChatColor.AQUA + "The ammunition determines the projectile's power.",
+                ChatColor.YELLOW + "Right-click once to begin charging.",
+                ChatColor.YELLOW + "Right-click again to unleash the shot.",
+                ChatColor.AQUA + "Up to 2.5x damage at full charge.",
                 ChatColor.DARK_GRAY + "Consumes one Glizzy per shot."
         ));
         meta.setItemModel(new NamespacedKey("glizzies", "glizzy_gun"));
@@ -98,9 +119,9 @@ public final class GlizzyGunManager implements Listener {
 
     private ItemStack findAmmo(Player player) {
         for (ItemStack item : player.getInventory().getStorageContents()) {
-            if (item != null && item.getAmount() > 0 && "glizzy".equals(
-                    item.getItemMeta() == null ? null : item.getItemMeta().getPersistentDataContainer()
-                            .get(kindKey, PersistentDataType.STRING)) && getVariant(item) != null) {
+            if (item != null && item.getAmount() > 0 && item.hasItemMeta()
+                    && "glizzy".equals(item.getItemMeta().getPersistentDataContainer()
+                    .get(kindKey, PersistentDataType.STRING)) && getVariant(item) != null) {
                 return item;
             }
         }
@@ -114,18 +135,74 @@ public final class GlizzyGunManager implements Listener {
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
 
         Player player = event.getPlayer();
-        ItemStack held = event.getItem();
-        if (!isGun(held)) return;
+        if (!isGun(event.getItem())) return;
         event.setCancelled(true);
-
         if (player.hasCooldown(Material.CROSSBOW)) return;
+
+        ChargeState active = charging.get(player.getUniqueId());
+        if (active != null) {
+            fireChargedShot(player, active);
+            return;
+        }
+
         ItemStack ammo = findAmmo(player);
         if (ammo == null) {
             player.sendMessage(ChatColor.RED + "Your Glizzy Gun is out of ammunition!");
             player.playSound(player.getLocation(), Sound.BLOCK_DISPENSER_FAIL, 0.7f, 0.8f);
             return;
         }
+        beginCharge(player);
+    }
 
+    private void beginCharge(Player player) {
+        ChargeState state = new ChargeState();
+        charging.put(player.getUniqueId(), state);
+        player.sendMessage(ChatColor.GOLD + "Glizzy Gun charging — right-click again to fire!");
+        player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.65f, 1.5f);
+
+        state.task = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline() || !isGun(player.getInventory().getItemInMainHand())) {
+                    cancelCharge(player, false);
+                    return;
+                }
+                state.ticks = Math.min(MAX_CHARGE_TICKS, state.ticks + 1);
+                double progress = state.ticks / (double) MAX_CHARGE_TICKS;
+                Location eye = player.getEyeLocation();
+                Vector forward = eye.getDirection().normalize();
+                Location core = eye.clone().add(forward.multiply(0.9));
+                Particle particle = progress >= 1.0 ? Particle.END_ROD : Particle.ELECTRIC_SPARK;
+                player.getWorld().spawnParticle(particle, core, 3 + (int) (progress * 7),
+                        0.12 + progress * 0.22, 0.12 + progress * 0.22, 0.12 + progress * 0.22, 0.015);
+                player.getWorld().spawnParticle(Particle.ENCHANT, core, 2, 0.22, 0.22, 0.22, 0.5);
+                if (state.ticks % 10 == 0) {
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME,
+                            0.35f + (float) progress * 0.35f, 0.8f + (float) progress * 1.2f);
+                }
+                int bars = (int) Math.round(progress * 20);
+                String bar = ChatColor.AQUA + "▰".repeat(bars) + ChatColor.DARK_GRAY + "▱".repeat(20 - bars);
+                player.sendActionBar(Component.text(ChatColor.GOLD + "GLIZZY CHARGE " +
+                        ChatColor.WHITE + bar + ChatColor.YELLOW + " " + Math.round(progress * 100) + "%"));
+                if (state.ticks >= MAX_CHARGE_TICKS) {
+                    player.sendActionBar(Component.text(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "FULLY CHARGED! RIGHT-CLICK TO FIRE"));
+                    player.getWorld().spawnParticle(Particle.FLASH, core, 1, 0, 0, 0, 0);
+                }
+            }
+        };
+        state.task.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void fireChargedShot(Player player, ChargeState state) {
+        stopCharge(player);
+        ItemStack ammo = findAmmo(player);
+        if (ammo == null) {
+            player.sendMessage(ChatColor.RED + "No Glizzies left to fire!");
+            return;
+        }
+
+        double charge = Math.min(1.0, state.ticks / (double) MAX_CHARGE_TICKS);
+        double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         String variant = getVariant(ammo);
         ItemStack projectileItem = ammo.clone();
         projectileItem.setAmount(1);
@@ -133,12 +210,76 @@ public final class GlizzyGunManager implements Listener {
 
         Snowball projectile = player.launchProjectile(Snowball.class);
         projectile.setItem(projectileItem);
-        projectile.setVelocity(player.getLocation().getDirection().normalize().multiply(2.0));
+        projectile.setVelocity(player.getEyeLocation().getDirection().normalize()
+                .multiply(1.7 + charge * 1.0));
         projectile.getPersistentDataContainer().set(projectileVariantKey, PersistentDataType.STRING, variant);
+        projectile.getPersistentDataContainer().set(projectileChargeKey, PersistentDataType.DOUBLE, charge);
 
-        player.setCooldown(Material.CROSSBOW, 6);
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 1.5f);
-        player.sendMessage(ChatColor.GRAY + "Fired " + ChatColor.GOLD + variant.toUpperCase(Locale.ROOT) + " GLIZZY!");
+        startProjectileTrail(projectile, variant, charge);
+        player.setCooldown(Material.CROSSBOW, 8);
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
+                0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
+        player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(
+                player.getEyeLocation().getDirection().multiply(0.8)), 1);
+        player.sendMessage(ChatColor.GOLD + "FIRED " + ChatColor.YELLOW + variant.toUpperCase(Locale.ROOT)
+                + ChatColor.GOLD + " GLIZZY — " + ChatColor.LIGHT_PURPLE
+                + Math.round(power * 100) + "% POWER!");
+    }
+
+    private void startProjectileTrail(Snowball projectile, String variant, double charge) {
+        new BukkitRunnable() {
+            int age;
+            @Override
+            public void run() {
+                if (!projectile.isValid() || projectile.isDead() || age++ > 100) {
+                    cancel();
+                    return;
+                }
+                Location at = projectile.getLocation();
+                Particle trail = switch (variant) {
+                    case "spicy", "inferno" -> Particle.FLAME;
+                    case "frost" -> Particle.SNOWFLAKE;
+                    case "electric" -> Particle.ELECTRIC_SPARK;
+                    case "cosmic" -> Particle.PORTAL;
+                    case "shadow" -> Particle.SOUL;
+                    case "toxic" -> Particle.SPORE_BLOSSOM_AIR;
+                    case "holy" -> Particle.END_ROD;
+                    case "ancient" -> Particle.ENCHANT;
+                    default -> Particle.CRIT;
+                };
+                projectile.getWorld().spawnParticle(trail, at, 2 + (int) (charge * 7),
+                        0.08, 0.08, 0.08, 0.015 + charge * 0.04);
+                if (charge >= 0.75) {
+                    projectile.getWorld().spawnParticle(Particle.END_ROD, at, 1, 0.04, 0.04, 0.04, 0.01);
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void stopCharge(Player player) {
+        ChargeState state = charging.remove(player.getUniqueId());
+        if (state != null && state.task != null) state.task.cancel();
+    }
+
+    private void cancelCharge(Player player, boolean message) {
+        boolean wasCharging = charging.containsKey(player.getUniqueId());
+        stopCharge(player);
+        if (message && wasCharging) player.sendMessage(ChatColor.RED + "Glizzy Gun charge cancelled.");
+    }
+
+    @EventHandler
+    public void onSwitchSlot(PlayerItemHeldEvent event) {
+        cancelCharge(event.getPlayer(), true);
+    }
+
+    @EventHandler
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        cancelCharge(event.getPlayer(), true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        cancelCharge(event.getPlayer(), false);
     }
 
     @EventHandler
@@ -147,77 +288,94 @@ public final class GlizzyGunManager implements Listener {
         String variant = projectile.getPersistentDataContainer()
                 .get(projectileVariantKey, PersistentDataType.STRING);
         if (variant == null || !(projectile.getShooter() instanceof Player shooter)) return;
+        double charge = projectile.getPersistentDataContainer()
+                .getOrDefault(projectileChargeKey, PersistentDataType.DOUBLE, 0.0);
+        double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
 
         if (event.getHitEntity() instanceof LivingEntity target && target != shooter) {
-            applyVariantEffect(variant, shooter, target, target.getLocation());
+            applyVariantEffect(variant, shooter, target, target.getLocation(), power);
+            if (charge >= 0.75) {
+                Location impact = target.getLocation();
+                impact.getWorld().spawnParticle(Particle.EXPLOSION, impact, 1, 0.2, 0.2, 0.2, 0);
+                impact.getWorld().playSound(impact, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.25f);
+                for (var nearby : target.getNearbyEntities(3.0, 2.0, 3.0)) {
+                    if (nearby instanceof LivingEntity living && living != shooter && living != target) {
+                        living.damage(2.0 + charge * 4.0, shooter);
+                        Vector push = living.getLocation().toVector().subtract(impact.toVector()).normalize()
+                                .multiply(0.55 + charge * 0.5);
+                        push.setY(0.3 + charge * 0.3);
+                        living.setVelocity(living.getVelocity().add(push));
+                    }
+                }
+            }
         } else if (event.getHitBlock() != null) {
-            applyImpactEffect(variant, shooter, projectile.getLocation());
+            applyImpactEffect(variant, shooter, projectile.getLocation(), power);
         }
     }
 
     private void applyVariantEffect(String variant, Player shooter, LivingEntity target,
-                                    org.bukkit.Location location) {
+                                    Location location, double power) {
         switch (variant) {
             case "classic" -> {
-                target.damage(5.0, shooter);
-                target.setVelocity(target.getVelocity().add(new Vector(0, 0.65, 0)).add(
-                        location.toVector().subtract(shooter.getLocation().toVector()).normalize().multiply(0.8)));
+                target.damage(5.0 * power, shooter);
+                target.setVelocity(target.getVelocity().add(new Vector(0, 0.65 * power, 0)).add(
+                        location.toVector().subtract(shooter.getLocation().toVector()).normalize().multiply(0.8 * power)));
                 location.getWorld().spawnParticle(Particle.CRIT, location, 18, 0.3, 0.3, 0.3, 0.15);
             }
             case "spicy" -> {
-                target.damage(4.0, shooter);
-                target.setFireTicks(Math.max(target.getFireTicks(), 100));
+                target.damage(4.0 * power, shooter);
+                target.setFireTicks(Math.max(target.getFireTicks(), (int) (100 * power)));
                 location.getWorld().spawnParticle(Particle.FLAME, location, 24, 0.35, 0.35, 0.35, 0.04);
             }
             case "frost" -> {
-                target.damage(2.0, shooter);
-                target.setFreezeTicks(Math.max(target.getFreezeTicks(), 160));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 3, true, true, true));
+                target.damage(2.0 * power, shooter);
+                target.setFreezeTicks(Math.max(target.getFreezeTicks(), (int) (160 * power)));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (100 * power), 3, true, true, true));
                 location.getWorld().spawnParticle(Particle.SNOWFLAKE, location, 30, 0.4, 0.4, 0.4, 0.03);
             }
             case "electric" -> {
-                target.damage(6.0, shooter);
+                target.damage(6.0 * power, shooter);
                 location.getWorld().strikeLightningEffect(location);
-                for (var nearby : target.getNearbyEntities(3, 3, 3)) {
+                for (var nearby : target.getNearbyEntities(3 + power, 3 + power, 3 + power)) {
                     if (nearby instanceof LivingEntity living && living != shooter && living != target) {
-                        living.damage(3.0, shooter);
+                        living.damage(3.0 * power, shooter);
                     }
                 }
             }
             case "inferno" -> {
-                target.damage(5.0, shooter);
-                target.setFireTicks(Math.max(target.getFireTicks(), 160));
-                location.getWorld().createExplosion(location, 1.6f, true, false, shooter);
+                target.damage(5.0 * power, shooter);
+                target.setFireTicks(Math.max(target.getFireTicks(), (int) (160 * power)));
+                location.getWorld().createExplosion(location, (float) (1.6 * power), true, false, shooter);
                 location.getWorld().spawnParticle(Particle.LAVA, location, 18, 0.4, 0.4, 0.4, 0.02);
             }
             case "cosmic" -> {
-                target.damage(7.0, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 50, 2, true, true, true));
-                target.setVelocity(target.getVelocity().setY(0.8));
+                target.damage(7.0 * power, shooter);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, (int) (50 * power), 2, true, true, true));
+                target.setVelocity(target.getVelocity().setY(0.8 * power));
                 location.getWorld().spawnParticle(Particle.PORTAL, location, 35, 0.5, 0.5, 0.5, 0.5);
             }
             case "shadow" -> {
-                target.damage(4.0, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 100, 0, true, true, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 80, 1, true, true, true));
+                target.damage(4.0 * power, shooter);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, (int) (100 * power), 0, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, (int) (80 * power), 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.SMOKE, location, 28, 0.4, 0.4, 0.4, 0.05);
             }
             case "toxic" -> {
-                target.damage(2.0, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 160, 2, true, true, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 100, 0, true, true, true));
+                target.damage(2.0 * power, shooter);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, (int) (160 * power), 2, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, (int) (100 * power), 0, true, true, true));
                 location.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, location, 24, 0.4, 0.4, 0.4, 0.03);
             }
             case "holy" -> {
-                target.damage(target instanceof org.bukkit.entity.Monster ? 12.0 : 3.0, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 120, 0, true, true, true));
-                shooter.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1, true, true, true));
+                target.damage(target instanceof Monster ? 12.0 * power : 3.0 * power, shooter);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, (int) (120 * power), 0, true, true, true));
+                shooter.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, (int) (100 * power), 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.END_ROD, location, 24, 0.35, 0.35, 0.35, 0.04);
             }
             case "ancient" -> {
-                target.damage(4.0, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 4, true, true, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 100, 1, true, true, true));
+                target.damage(4.0 * power, shooter);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (100 * power), 4, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, (int) (100 * power), 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.ENCHANT, location, 30, 0.4, 0.4, 0.4, 0.5);
             }
             default -> { return; }
@@ -225,18 +383,22 @@ public final class GlizzyGunManager implements Listener {
         location.getWorld().playSound(location, Sound.ENTITY_GENERIC_EXPLODE, 0.45f, 1.7f);
     }
 
-    private void applyImpactEffect(String variant, Player shooter, org.bukkit.Location location) {
+    private void applyImpactEffect(String variant, Player shooter, Location location, double power) {
         switch (variant) {
-            case "inferno" -> location.getWorld().createExplosion(location, 1.4f, true, false, shooter);
+            case "inferno" -> location.getWorld().createExplosion(location, (float) (1.4 * power), true, false, shooter);
             case "electric" -> location.getWorld().strikeLightningEffect(location);
             case "frost" -> location.getWorld().spawnParticle(Particle.SNOWFLAKE, location, 20, 0.3, 0.3, 0.3, 0.02);
             case "toxic" -> location.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, location, 20, 0.3, 0.3, 0.3, 0.03);
             case "shadow" -> location.getWorld().spawnParticle(Particle.SMOKE, location, 20, 0.3, 0.3, 0.3, 0.03);
-            case "holy" -> shooter.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
+            case "holy" -> shooter.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, (int) (100 * power), 1));
             case "cosmic" -> location.getWorld().spawnParticle(Particle.PORTAL, location, 30, 0.3, 0.3, 0.3, 0.3);
             case "spicy" -> location.getWorld().spawnParticle(Particle.FLAME, location, 20, 0.3, 0.3, 0.3, 0.03);
             case "ancient" -> location.getWorld().spawnParticle(Particle.ENCHANT, location, 20, 0.3, 0.3, 0.3, 0.3);
             default -> location.getWorld().spawnParticle(Particle.CRIT, location, 16, 0.3, 0.3, 0.3, 0.1);
+        }
+        if (power >= 2.0) {
+            location.getWorld().spawnParticle(Particle.EXPLOSION, location, 1);
+            location.getWorld().playSound(location, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.2f);
         }
     }
 

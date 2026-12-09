@@ -15,6 +15,12 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.GameMode;
+import org.bukkit.World;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
@@ -38,6 +44,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class GlizzyRpgExpansion implements Listener {
     private static final String[] NEW_VARIANTS = {"shadow", "toxic", "holy", "ancient"};
@@ -51,12 +58,14 @@ public final class GlizzyRpgExpansion implements Listener {
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
     private final NamespacedKey bossKey;
+    private final NamespacedKey bossSigilKey;
 
     public GlizzyRpgExpansion(JavaPlugin plugin) {
         this.plugin = plugin;
         variantKey = new NamespacedKey(plugin, "variant");
         kindKey = new NamespacedKey(plugin, "item_kind");
         bossKey = new NamespacedKey(plugin, "glizzy_boss");
+        bossSigilKey = new NamespacedKey(plugin, "boss_sigil");
         registerNewRecipes();
     }
 
@@ -168,9 +177,12 @@ public final class GlizzyRpgExpansion implements Listener {
         if (args.length == 0) return false;
         if (args[0].equalsIgnoreCase("bosses")) {
             player.sendMessage(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "THE GRILLMASTER'S BOUNTY");
-            for (int i = 0; i < BOSS_IDS.length; i++) {
-                player.sendMessage(ChatColor.LIGHT_PURPLE + BOSS_NAMES[i] + ChatColor.GRAY + " — /glizzy boss summon " + BOSS_IDS[i]);
-            }
+            player.sendMessage(ChatColor.GRAY + "Find rare sigils from themed mobs, then use one on a solid block in its hunt location.");
+            player.sendMessage(ChatColor.LIGHT_PURPLE + "Lost Grillmaster: " + ChatColor.GRAY + "rare Wither Skeleton drop in the Nether.");
+            player.sendMessage(ChatColor.AQUA + "Frost King: " + ChatColor.GRAY + "rare Stray drop in snowy/icy Overworld biomes.");
+            player.sendMessage(ChatColor.RED + "Infernal Chef: " + ChatColor.GRAY + "rare Blaze or Piglin Brute drop in the Nether.");
+            player.sendMessage(ChatColor.DARK_PURPLE + "Void Devourer: " + ChatColor.GRAY + "rare Enderman drop in the End.");
+            if (player.hasPermission("glizzies.admin")) player.sendMessage(ChatColor.YELLOW + "Admin: /glizzy boss summon <grillmaster|frost_king|infernal_chef|void_devourer>");
             return true;
         }
         if (args[0].equalsIgnoreCase("boss") && args.length >= 3 && args[1].equalsIgnoreCase("summon")) {
@@ -218,6 +230,11 @@ public final class GlizzyRpgExpansion implements Listener {
         for (int i = 0; i < BOSS_IDS.length; i++) if (BOSS_IDS[i].equalsIgnoreCase(id)) index = i;
         if (index < 0) return false;
         Location spawn = summoner.getLocation().add(summoner.getLocation().getDirection().normalize().multiply(3));
+        return spawnBoss(summoner, index, spawn);
+    }
+
+    private boolean spawnBoss(Player summoner, int index, Location spawn) {
+        if (spawn.getWorld() == null) return false;
         LivingEntity boss = (LivingEntity) spawn.getWorld().spawnEntity(spawn, BOSS_TYPES[index]);
         boss.setCustomName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + BOSS_NAMES[index] + ChatColor.RED + " [BOSS]");
         boss.setCustomNameVisible(true);
@@ -233,6 +250,63 @@ public final class GlizzyRpgExpansion implements Listener {
         summoner.playSound(summoner.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.8f, 0.8f);
         startBossPulse(boss, index);
         return true;
+    }
+
+    private ItemStack createBossSigil(int index) {
+        Material[] materials = {Material.WITHER_SKELETON_SKULL, Material.PACKED_ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
+        ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.AQUA, ChatColor.RED, ChatColor.LIGHT_PURPLE};
+        String[] names = {"Lost Grillmaster Sigil", "Frost King's Sigil", "Infernal Chef's Sigil", "Void Devourer's Sigil"};
+        ItemStack item = new ItemStack(materials[index]);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + names[index]);
+        meta.setLore(List.of(ChatColor.GRAY + "A relic that calls forth " + BOSS_NAMES[index] + ".",
+                ChatColor.YELLOW + "Use on a solid block in the required hunt location.",
+                ChatColor.DARK_GRAY + "Glizzies 2.0 Boss Hunt"));
+        meta.getPersistentDataContainer().set(bossSigilKey, PersistentDataType.STRING, BOSS_IDS[index]);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isHuntLocation(int index, Location location) {
+        World world = location.getWorld();
+        if (world == null) return false;
+        if (index == 0 || index == 2) return world.getEnvironment() == World.Environment.NETHER;
+        if (index == 3) return world.getEnvironment() == World.Environment.THE_END;
+        String biome = location.getBlock().getBiome().name();
+        return world.getEnvironment() == World.Environment.NORMAL
+                && (biome.contains("SNOW") || biome.contains("ICE") || biome.contains("FROZEN")
+                || biome.contains("GROVE") || biome.contains("PEAKS"));
+    }
+
+    @EventHandler
+    public void onBossSigilUse(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
+        ItemStack item = event.getItem();
+        if (item == null || !item.hasItemMeta()) return;
+        String id = item.getItemMeta().getPersistentDataContainer().get(bossSigilKey, PersistentDataType.STRING);
+        if (id == null) return;
+        event.setCancelled(true);
+        int index = -1;
+        for (int i = 0; i < BOSS_IDS.length; i++) if (BOSS_IDS[i].equals(id)) index = i;
+        if (index < 0) return;
+        Player player = event.getPlayer();
+        Block clicked = event.getClickedBlock();
+        if (clicked == null) return;
+        Location anchor = clicked.getLocation();
+        if (!isHuntLocation(index, anchor)) {
+            player.sendMessage(ChatColor.RED + "This sigil can only be activated in its boss's hunt location. Use /glizzy bosses for clues.");
+            return;
+        }
+        Block spawnBlock = clicked.getRelative(BlockFace.UP);
+        if (!spawnBlock.isPassable() || !spawnBlock.getRelative(BlockFace.UP).isPassable()) {
+            player.sendMessage(ChatColor.RED + "The altar needs two clear blocks of space above it.");
+            return;
+        }
+        Location spawn = spawnBlock.getLocation().add(0.5, 0, 0.5);
+        if (spawnBoss(player, index, spawn)) {
+            if (player.getGameMode() != GameMode.CREATIVE) item.setAmount(item.getAmount() - 1);
+            player.sendMessage(ChatColor.GREEN + "The sigil is consumed. Defeat the boss for its guaranteed Glizzy relic!");
+        }
     }
 
     private void startBossPulse(LivingEntity boss, int bossIndex) {
@@ -288,12 +362,38 @@ public final class GlizzyRpgExpansion implements Listener {
         }
     }
 
+    private void awardBossSigil(Player killer, LivingEntity defeated) {
+        int index = -1;
+        double chance = 0.0;
+        World world = defeated.getWorld();
+        if (defeated.getType() == EntityType.WITHER_SKELETON && world.getEnvironment() == World.Environment.NETHER) {
+            index = 0; chance = 0.06;
+        } else if (defeated.getType() == EntityType.STRAY && isHuntLocation(1, defeated.getLocation())) {
+            index = 1; chance = 0.08;
+        } else if ((defeated.getType() == EntityType.BLAZE || defeated.getType() == EntityType.PIGLIN_BRUTE)
+                && world.getEnvironment() == World.Environment.NETHER) {
+            index = 2; chance = 0.07;
+        } else if (defeated.getType() == EntityType.ENDERMAN && world.getEnvironment() == World.Environment.THE_END) {
+            index = 3; chance = 0.05;
+        }
+        if (index < 0 || ThreadLocalRandom.current().nextDouble() >= chance) return;
+        ItemStack sigil = createBossSigil(index);
+        defeated.getWorld().dropItemNaturally(defeated.getLocation(), sigil);
+        killer.sendMessage(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "BOSS SIGIL FOUND! "
+                + ChatColor.YELLOW + "You found " + sigil.getItemMeta().getDisplayName()
+                + ChatColor.GRAY + ". Use it on a solid block in the correct location.");
+        killer.playSound(killer.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
+    }
+
     @EventHandler
     public void onBossDeath(EntityDeathEvent event) {
         String bossId = event.getEntity().getPersistentDataContainer().get(bossKey, PersistentDataType.STRING);
         if (bossId == null) {
             Player killer = event.getEntity().getKiller();
-            if (killer != null && event.getEntity() instanceof Monster) awardXp(killer, 10, "monster defeat");
+            if (killer != null && event.getEntity() instanceof Monster) {
+                awardXp(killer, 10, "monster defeat");
+                awardBossSigil(killer, event.getEntity());
+            }
             return;
         }
         int index = 0;

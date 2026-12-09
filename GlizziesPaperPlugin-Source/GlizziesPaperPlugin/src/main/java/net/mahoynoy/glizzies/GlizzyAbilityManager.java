@@ -178,18 +178,16 @@ public final class GlizzyAbilityManager implements Listener {
                 int frozen = 0;
                 for (Entity entity : player.getNearbyEntities(7 + level * 0.2, 5, 7 + level * 0.2)) {
                     if (entity instanceof Monster monster) {
-                        monster.setFreezeTicks(Math.max(monster.getFreezeTicks(), 100 + level * 15));
-                        monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100 + level * 12, 2, true, true, true));
+                        monster.setFreezeTicks(Math.max(monster.getFreezeTicks(), (int) ((100 + level * 15) * power)));
+                        monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) ((100 + level * 12) * power), 2, true, true, true));
                         frozen++;
                     }
                 }
                 center.getWorld().spawnParticle(Particle.SNOWFLAKE, center, 65, 3.5, 1.5, 3.5, 0.04);
-                player.sendMessage(ChatColor.AQUA + "Absolute Zero froze " + frozen + " nearby monsters.");
             }
             case 3 -> {
                 int hits = damageMonsters(player, 5.0 * power, 8.0, Particle.ELECTRIC_SPARK, true);
                 center.getWorld().strikeLightningEffect(center);
-                player.sendMessage(ChatColor.YELLOW + "Chain Reaction struck " + hits + " nearby monsters.");
             }
             case 4 -> {
                 int hits = damageMonsters(player, 7.0 * power, 6.0, Particle.FLAME, false);
@@ -198,7 +196,6 @@ public final class GlizzyAbilityManager implements Listener {
                 }
                 center.getWorld().spawnParticle(Particle.LAVA, center, 45, 3.5, 0.6, 3.5, 0.1);
                 center.getWorld().createExplosion(center, 0.0f, false, false, player);
-                player.sendMessage(ChatColor.RED + "Hellfire scorched " + hits + " nearby monsters.");
             }
             case 5 -> {
                 int pulled = 0;
@@ -215,7 +212,6 @@ public final class GlizzyAbilityManager implements Listener {
                 }
                 center.getWorld().spawnParticle(Particle.PORTAL, center, 100, 3.5, 2, 3.5, 0.8);
                 center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 50, 2.5, 1.5, 2.5, 0.4);
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "Gravity Collapse pulled " + pulled + " monsters into the void.");
             }
             case 10 -> {
                 player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + Math.min(player.getMaxHealth() - player.getHealth(), 6.0 * power)));
@@ -225,13 +221,11 @@ public final class GlizzyAbilityManager implements Listener {
                 int hits = damageMonsters(player, 10.0 * power, 12.0, Particle.TOTEM_OF_UNDYING, true);
                 center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center, 100, 3, 2, 3, 0.2);
                 center.getWorld().playSound(center, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.7f);
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "Grand Feast restored you and struck " + hits + " nearby monsters.");
             }
             case 6 -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 100 + level * 10, 0, true, true, true));
                 player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 100 + level * 10, 1, true, true, true));
                 int hits = damageMonsters(player, 5 * power, 6, Particle.SOUL, false);
-                player.sendMessage(ChatColor.DARK_PURPLE + "Umbral Drain struck " + hits + " monsters.");
                 center.getWorld().spawnParticle(Particle.SOUL, center, 65, 2.5, 1, 2.5, 0.05);
             }
             case 7 -> {
@@ -243,7 +237,6 @@ public final class GlizzyAbilityManager implements Listener {
                     hits++;
                 }
                 center.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, center, 75, 3, 1, 3, 0.08);
-                player.sendMessage(ChatColor.GREEN + "Plague Bloom infected " + hits + " monsters.");
             }
             case 8 -> {
                 player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + 8 * power));
@@ -255,7 +248,6 @@ public final class GlizzyAbilityManager implements Listener {
                     allies++;
                 }
                 center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center, 45, 2, 1.5, 2, 0.1);
-                player.sendMessage(ChatColor.GREEN + "Sanctuary protected " + allies + " allies.");
             }
             case 9 -> {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100 + level * 10, 2, true, true, true));
@@ -267,7 +259,6 @@ public final class GlizzyAbilityManager implements Listener {
                     hits++;
                 }
                 center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 85, 3, 1.5, 3, 0.2);
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "Chrono Break struck " + hits + " monsters.");
             }
 
             default -> { }
@@ -348,7 +339,7 @@ public final class GlizzyAbilityManager implements Listener {
 
     private String displayName(String variant) {
         int index = indexOf(variant);
-        return index < 0 ? variant : VARIANTS[index].substring(0, 1).toUpperCase(Locale.ROOT) + VARIANTS[index].substring(1);
+        return index < 0 ? variant : java.util.Arrays.stream(VARIANTS[index].split("_")).map(part -> part.substring(0, 1).toUpperCase(Locale.ROOT) + part.substring(1)).collect(java.util.stream.Collectors.joining(" "));
     }
 
     public void openMenu(Player player) {

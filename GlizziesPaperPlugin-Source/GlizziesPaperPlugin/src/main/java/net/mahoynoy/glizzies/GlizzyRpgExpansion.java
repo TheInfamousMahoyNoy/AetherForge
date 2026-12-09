@@ -75,18 +75,30 @@ public final class GlizzyRpgExpansion implements Listener {
             String variant = NEW_VARIANTS[i];
             NamespacedKey recipeKey = new NamespacedKey(plugin, "recipe_" + variant);
             Bukkit.removeRecipe(recipeKey);
-            ShapedRecipe recipe = new ShapedRecipe(recipeKey, createGlizzy(variant, 1));
-            recipe.shape(" B ", " P ", " I ");
-            recipe.setIngredient('B', Material.BREAD);
-            recipe.setIngredient('P', Material.COOKED_PORKCHOP);
-            recipe.setIngredient('I', toppings[i]);
-            Bukkit.addRecipe(recipe);
+            if (!variant.equals("super_bratwurst")) {
+                ShapedRecipe recipe = new ShapedRecipe(recipeKey, createGlizzy(variant, 1));
+                recipe.shape(" B ", " P ", " I ");
+                recipe.setIngredient('B', Material.BREAD);
+                recipe.setIngredient('P', Material.COOKED_PORKCHOP);
+                recipe.setIngredient('I', toppings[i]);
+                Bukkit.addRecipe(recipe);
+            }
             RecipeChoice.ExactChoice glizzy = new RecipeChoice.ExactChoice(createGlizzy(variant, 1));
             registerArmorRecipe(variant, "helmet", new String[]{"GGG", "G G"}, glizzy);
             registerArmorRecipe(variant, "chestplate", new String[]{"G G", "GGG", "GGG"}, glizzy);
             registerArmorRecipe(variant, "leggings", new String[]{"GGG", "G G", "G G"}, glizzy);
             registerArmorRecipe(variant, "boots", new String[]{"G G", "G G"}, glizzy);
         }
+        NamespacedKey bratwurstKey = new NamespacedKey(plugin, "recipe_super_bratwurst");
+        Bukkit.removeRecipe(bratwurstKey);
+        ShapedRecipe bratwurst = new ShapedRecipe(bratwurstKey, createGlizzy("super_bratwurst", 1));
+        bratwurst.shape("STH", " N ", " A ");
+        bratwurst.setIngredient('S', new RecipeChoice.ExactChoice(createGlizzy("shadow", 1)));
+        bratwurst.setIngredient('T', new RecipeChoice.ExactChoice(createGlizzy("toxic", 1)));
+        bratwurst.setIngredient('H', new RecipeChoice.ExactChoice(createGlizzy("holy", 1)));
+        bratwurst.setIngredient('N', Material.NETHER_STAR);
+        bratwurst.setIngredient('A', new RecipeChoice.ExactChoice(createGlizzy("ancient", 1)));
+        Bukkit.addRecipe(bratwurst);
     }
 
     private void registerArmorRecipe(String variant, String piece, String[] shape, RecipeChoice.ExactChoice choice) {
@@ -229,7 +241,7 @@ public final class GlizzyRpgExpansion implements Listener {
             player.sendMessage(ChatColor.YELLOW + "Level " + level + "/50  " + ChatColor.GRAY + "XP: " + xp + (level < 50 ? "/" + next : " • MAX LEVEL"));
             player.sendMessage(ChatColor.GRAY + "Health bonus: +" + String.format(Locale.US, "%.1f", (level - 1) * 0.2) + " hearts");
             player.sendMessage(ChatColor.AQUA + "Earn XP: monsters +15, bosses +250, abilities +XP. Every level grants health; every 5 levels grants damage.");
-            player.sendMessage(ChatColor.YELLOW + "Next: hunt boss sigils, defeat all four bosses, then forge the SUPER BRATWURST.");
+            player.sendMessage(ChatColor.YELLOW + "Next: hunt boss sigils, defeat the four bosses, collect their relic Glizzies, then craft the SUPER BRATWURST.");
             return true;
         }
         return false;
@@ -406,7 +418,7 @@ public final class GlizzyRpgExpansion implements Listener {
         if (bossId == null) {
             Player killer = event.getEntity().getKiller();
             if (killer != null && event.getEntity() instanceof Monster) {
-                awardXp(killer, 10, "monster defeat");
+                awardXp(killer, 15, "monster defeat");
                 awardBossSigil(killer, event.getEntity());
             }
             return;
@@ -511,7 +523,7 @@ public final class GlizzyRpgExpansion implements Listener {
             applyLevelStats(player, newLevel);
             if (newLevel % 5 == 0) player.sendMessage(ChatColor.LIGHT_PURPLE + "Milestone reached! Your monster damage bonus is now " + Math.min(10, newLevel / 5) + "%.");
             player.sendTitle(ChatColor.GOLD + "LEVEL UP!", ChatColor.YELLOW + "Adventurer Level " + newLevel, 5, 50, 15);
-            player.sendMessage(ChatColor.GREEN + "You gained " + amount + " RPG XP (" + reason + ").");
+            player.sendMessage(ChatColor.GREEN + "+" + amount + " RPG XP (" + reason + ").");
         }
     }
 

@@ -542,9 +542,10 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
             if (slot == 20) openCollection(p);
             else if (slot == 22) openRpgMenu(p);
             else if (slot == 24) openBossMenu(p);
-            else if (slot == 30) abilityManager.openMenu(p);
+            else if (slot == 30) openAbilitiesMenu(p);
             else if (slot == 32) openJournalMenu(p);
-        } else if (title.equals(RPG_TITLE) && slot == 15) openBossMenu(p);
+        } else if (title.equals(ABILITIES_TITLE) && slot == 13) abilityManager.openMenu(p);
+        else if (title.equals(RPG_TITLE) && slot == 15) openBossMenu(p);
     }
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {

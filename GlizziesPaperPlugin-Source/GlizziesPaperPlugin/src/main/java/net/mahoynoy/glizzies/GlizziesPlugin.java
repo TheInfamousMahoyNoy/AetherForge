@@ -377,7 +377,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         return item;
     }
 
-    private void openMenu(Player p) {
+    void openMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, MENU_TITLE);
         ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int i = 0; i < 54; i++) inv.setItem(i, pane);
@@ -439,12 +439,12 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
             icon.setItemMeta(meta);
             inv.setItem(28 + i, icon);
         }
-        inv.setItem(49, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        addNavigation(inv);
         p.openInventory(inv);
     }
 
     private void openRpgMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, RPG_TITLE);
+        Inventory inv = Bukkit.createInventory(null, 54, RPG_TITLE);
         int xp = getConfig().getInt(path(p, "rpg.xp"), 0);
         int level = 1;
         while (level < 50 && xp >= 100 * level * (level + 1) / 2) level++;
@@ -460,12 +460,12 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         inv.setItem(15, menuItem(Material.NETHER_STAR, ChatColor.RED + "" + ChatColor.BOLD + "Boss Hunt",
                 List.of(ChatColor.GRAY + "Defeat bosses to earn 250 RPG XP.",
                         ChatColor.YELLOW + "Open the Boss Bounty page for details.")));
-        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        addNavigation(inv);
         p.openInventory(inv);
     }
 
     private void openBossMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, BOSSES_TITLE);
+        Inventory inv = Bukkit.createInventory(null, 54, BOSSES_TITLE);
         String[] names = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
         String[] rewards = {"Ancient Glizzy", "Holy Glizzy", "Toxic Glizzy", "Shadow Glizzy"};
         Material[] icons = {Material.WITHER_SKELETON_SKULL, Material.ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
@@ -481,7 +481,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
     }
 
     private void openAbilitiesMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, ABILITIES_TITLE);
+        Inventory inv = Bukkit.createInventory(null, 54, ABILITIES_TITLE);
         inv.setItem(10, menuItem(Material.BLAZE_POWDER, ChatColor.RED + "Classic Ability Set",
                 List.of(ChatColor.GRAY + "Sneak + right-click with a Glizzy to cast.",
                         ChatColor.YELLOW + "Mastery: /glizzy mastery <variant>")));
@@ -495,21 +495,56 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         p.openInventory(inv);
     }
 
+
+
+    private void openJournalMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "Grillmaster Quest Journal");
+        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 54; i++) inv.setItem(i, pane);
+        inv.setItem(4, menuItem(Material.WRITTEN_BOOK, ChatColor.GREEN + "" + ChatColor.BOLD + "RECIPE DISCOVERY",
+                List.of(ChatColor.GRAY + "Track the challenges that reveal the six classic recipes.")));
+        int[] slots = {20, 22, 24, 29, 31, 33};
+        for (int i = 0; i < Variant.values().length; i++) {
+            Variant v = Variant.values()[i];
+            boolean found = unlocked(p, v);
+            inv.setItem(slots[i], menuItem(found ? Material.KNOWLEDGE_BOOK : Material.PAPER,
+                    (found ? ChatColor.GREEN + "✓ " : ChatColor.RED + "✗ ") + v.name,
+                    List.of(ChatColor.GRAY + (found ? "Recipe discovered" : v.objective))));
+        }
+        inv.setItem(40, menuItem(Material.BLAZE_POWDER, ChatColor.RED + "Blaze Hunt: " + count(p, "blazes") + "/5", List.of(ChatColor.GRAY + "Defeat Blazes to reveal Spicy.")));
+        inv.setItem(42, menuItem(Material.MAGMA_CREAM, ChatColor.DARK_RED + "Magma Hunt: " + count(p, "magma") + "/10", List.of(ChatColor.GRAY + "Defeat Magma Cubes to reveal Inferno.")));
+        addNavigation(inv);
+        p.openInventory(inv);
+    }
+
+    private void addNavigation(Inventory inv) {
+        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int slot = 45; slot < 54; slot++) inv.setItem(slot, pane);
+        inv.setItem(45, menuItem(Material.CHEST, ChatColor.GOLD + "Compendium", List.of(ChatColor.GRAY + "Browse Glizzy discoveries")));
+        inv.setItem(47, menuItem(Material.EXPERIENCE_BOTTLE, ChatColor.LIGHT_PURPLE + "Progress", List.of(ChatColor.GRAY + "Your Grillmaster level")));
+        inv.setItem(49, menuItem(Material.BARRIER, ChatColor.YELLOW + "Main Menu", List.of(ChatColor.GRAY + "Return to the hub")));
+        inv.setItem(51, menuItem(Material.NETHER_STAR, ChatColor.RED + "Boss Bounty", List.of(ChatColor.GRAY + "The four legendary hunts")));
+        inv.setItem(53, menuItem(Material.ENCHANTED_BOOK, ChatColor.AQUA + "Powers", List.of(ChatColor.GRAY + "Abilities and mastery")));
+    }
+
     @EventHandler public void onMenuClick(InventoryClickEvent e) {
         String title = e.getView().getTitle();
-        if (!List.of(MENU_TITLE, COLLECTION_TITLE, RPG_TITLE, BOSSES_TITLE, ABILITIES_TITLE).contains(title)) return;
+        if (!List.of(MENU_TITLE, COLLECTION_TITLE, RPG_TITLE, BOSSES_TITLE, ABILITIES_TITLE, ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "Grillmaster Quest Journal").contains(title)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
         int slot = e.getRawSlot();
-        if (title.equals(MENU_TITLE)) {
+        if (slot == 45) openCollection(p);
+        else if (slot == 47) openRpgMenu(p);
+        else if (slot == 49) openMenu(p);
+        else if (slot == 51) openBossMenu(p);
+        else if (slot == 53) openAbilitiesMenu(p);
+        else if (title.equals(MENU_TITLE)) {
             if (slot == 20) openCollection(p);
             else if (slot == 22) openRpgMenu(p);
             else if (slot == 24) openBossMenu(p);
-            else if (slot == 30) openAbilitiesMenu(p);
-            else if (slot == 32) { p.closeInventory(); p.performCommand("glizzy journal"); }
-        } else if (slot == 49 || slot == 22) {
-            if (!title.equals(MENU_TITLE)) openMenu(p);
-        }
+            else if (slot == 30) abilityManager.openMenu(p);
+            else if (slot == 32) openJournalMenu(p);
+        } else if (title.equals(RPG_TITLE) && slot == 15) openBossMenu(p);
     }
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {

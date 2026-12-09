@@ -46,7 +46,7 @@ import java.util.UUID;
 public final class GlizzyGunManager implements Listener {
     private static final Set<String> VARIANTS = Set.of(
             "classic", "spicy", "frost", "electric", "inferno", "cosmic",
-            "shadow", "toxic", "holy", "ancient"
+            "shadow", "toxic", "holy", "ancient", "super_bratwurst"
     );
     private static final int MAX_CHARGE_TICKS = 60;
     private static final double MAX_POWER_MULTIPLIER = 2.5;
@@ -311,6 +311,7 @@ public final class GlizzyGunManager implements Listener {
                     case "toxic" -> Particle.SPORE_BLOSSOM_AIR;
                     case "holy" -> Particle.END_ROD;
                     case "ancient" -> Particle.ENCHANT;
+                    case "super_bratwurst" -> Particle.TOTEM_OF_UNDYING;
                     default -> Particle.CRIT;
                 };
                 display.getWorld().spawnParticle(trail, current, 2 + (int) (charge * 7),
@@ -433,6 +434,17 @@ public final class GlizzyGunManager implements Listener {
                 target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (100 * power), 4, true, true, true));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, (int) (100 * power), 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.ENCHANT, location, 30, 0.4, 0.4, 0.4, 0.5);
+            }
+            case "super_bratwurst" -> {
+                target.damage(14.0 * power, shooter);
+                target.setFireTicks(Math.max(target.getFireTicks(), (int) (100 * power)));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, (int) (100 * power), 1, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (60 * power), 2, true, true, true));
+                location.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, location, 36, 0.5, 0.5, 0.5, 0.08);
+                location.getWorld().spawnParticle(Particle.FLAME, location, 30, 0.4, 0.4, 0.4, 0.05);
+                if (power >= 2.0) {
+                    location.getWorld().createExplosion(location, 2.0f, false, false, shooter);
+                }
             }
             default -> { return; }
         }

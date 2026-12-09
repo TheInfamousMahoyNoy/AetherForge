@@ -11,13 +11,14 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -33,6 +34,8 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.FluidCollisionMode;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -51,8 +54,6 @@ public final class GlizzyGunManager implements Listener {
     private final JavaPlugin plugin;
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
-    private final NamespacedKey projectileVariantKey;
-    private final NamespacedKey projectileChargeKey;
     private final NamespacedKey gunRecipeKey;
     private final Map<UUID, ChargeState> charging = new HashMap<>();
 
@@ -65,8 +66,6 @@ public final class GlizzyGunManager implements Listener {
         this.plugin = plugin;
         this.variantKey = new NamespacedKey(plugin, "variant");
         this.kindKey = new NamespacedKey(plugin, "item_kind");
-        this.projectileVariantKey = new NamespacedKey(plugin, "glizzy_projectile_variant");
-        this.projectileChargeKey = new NamespacedKey(plugin, "glizzy_projectile_charge");
         this.gunRecipeKey = new NamespacedKey(plugin, "glizzy_gun");
         registerRecipe();
     }
@@ -211,15 +210,21 @@ public final class GlizzyGunManager implements Listener {
         projectileItem.setAmount(1);
         ammo.setAmount(ammo.getAmount() - 1);
 
-        Snowball projectile = player.launchProjectile(Snowball.class);
-        projectile.setItem(projectileItem);
-        projectile.setGravity(false);
         double speed = 2.2 + charge * 2.8;
-        projectile.setVelocity(player.getEyeLocation().getDirection().normalize().multiply(speed));
-        projectile.getPersistentDataContainer().set(projectileVariantKey, PersistentDataType.STRING, variant);
-        projectile.getPersistentDataContainer().set(projectileChargeKey, PersistentDataType.DOUBLE, charge);
-
-        startProjectileTrail(projectile, variant, charge);
+        Vector velocity = player.getEyeLocation().getDirection().normalize().multiply(speed);
+        Location spawn = player.getEyeLocation().add(velocity.clone().normalize().multiply(0.9));
+        ItemDisplay projectile = player.getWorld().spawn(spawn, ItemDisplay.class, display -> {
+            display.setItemStack(projectileItem);
+            display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            display.setBillboard(Display.Billboard.FIXED);
+            display.setGravity(false);
+            display.setInvulnerable(true);
+            display.setPersistent(false);
+            display.setShadowRadius(0.0f);
+            display.setViewRange(1.5f);
+            display.setRotation(player.getLocation().getYaw(), player.getLocation().getPitch());
+        });
+        startGlizzyFlight(projectile, player, velocity, variant, charge);
         player.setCooldown(Material.BOW, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
@@ -245,16 +250,58 @@ public final class GlizzyGunManager implements Listener {
         }
     }
 
-    private void startProjectileTrail(Snowball projectile, String variant, double charge) {
+    private void startGlizzyFlight(ItemDisplay display, Player shooter, Vector initialVelocity,
+                                   String variant, double charge) {
         new BukkitRunnable() {
-            int age;
+            private int age;
+            private Location current = display.getLocation();
+
             @Override
             public void run() {
-                if (!projectile.isValid() || projectile.isDead() || age++ > 100) {
+                if (!display.isValid() || !shooter.isOnline() || age++ >= 100) {
+                    display.remove();
                     cancel();
                     return;
                 }
-                Location at = projectile.getLocation();
+
+                Vector step = initialVelocity.clone();
+                double distance = step.length();
+                Vector direction = step.clone().normalize();
+
+                RayTraceResult entityHit = display.getWorld().rayTraceEntities(
+                        current, direction, distance, 0.35,
+                        entity -> entity instanceof LivingEntity && entity != shooter && entity != display);
+                RayTraceResult blockHit = display.getWorld().rayTraceBlocks(
+                        current, direction, distance, FluidCollisionMode.NEVER, true);
+
+                boolean hitEntity = entityHit != null && entityHit.getHitEntity() instanceof LivingEntity;
+                boolean hitBlock = blockHit != null && blockHit.getHitBlock() != null;
+                double entityDistance = hitEntity && entityHit.getHitPosition() != null
+                        ? current.toVector().distanceSquared(entityHit.getHitPosition()) : Double.MAX_VALUE;
+                double blockDistance = hitBlock && blockHit.getHitPosition() != null
+                        ? current.toVector().distanceSquared(blockHit.getHitPosition()) : Double.MAX_VALUE;
+
+                if (hitEntity && entityDistance <= blockDistance) {
+                    Location impact = entityHit.getHitPosition().toLocation(display.getWorld());
+                    handleGlizzyImpact(variant, shooter, (LivingEntity) entityHit.getHitEntity(), impact, charge);
+                    display.remove();
+                    cancel();
+                    return;
+                }
+                if (hitBlock) {
+                    Location impact = blockHit.getHitPosition().toLocation(display.getWorld());
+                    applyImpactEffect(variant, shooter, impact, 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge);
+                    display.remove();
+                    cancel();
+                    return;
+                }
+
+                current.add(step);
+                display.teleport(current);
+                display.setRotation(direction.getX() == 0 && direction.getZ() == 0
+                        ? display.getLocation().getYaw()
+                        : (float) Math.toDegrees(Math.atan2(-direction.getX(), direction.getZ())),
+                        (float) -Math.toDegrees(Math.asin(direction.getY())));
                 Particle trail = switch (variant) {
                     case "spicy", "inferno" -> Particle.FLAME;
                     case "frost" -> Particle.SNOWFLAKE;
@@ -266,13 +313,34 @@ public final class GlizzyGunManager implements Listener {
                     case "ancient" -> Particle.ENCHANT;
                     default -> Particle.CRIT;
                 };
-                projectile.getWorld().spawnParticle(trail, at, 2 + (int) (charge * 7),
+                display.getWorld().spawnParticle(trail, current, 2 + (int) (charge * 7),
                         0.08, 0.08, 0.08, 0.015 + charge * 0.04);
                 if (charge >= 0.75) {
-                    projectile.getWorld().spawnParticle(Particle.END_ROD, at, 1, 0.04, 0.04, 0.04, 0.01);
+                    display.getWorld().spawnParticle(Particle.END_ROD, current, 1, 0.04, 0.04, 0.04, 0.01);
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void handleGlizzyImpact(String variant, Player shooter, LivingEntity target,
+                                    Location impact, double charge) {
+        double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
+        if (target != shooter) {
+            applyVariantEffect(variant, shooter, target, impact, power);
+            if (charge >= 0.75) {
+                impact.getWorld().spawnParticle(Particle.EXPLOSION, impact, 1, 0.2, 0.2, 0.2, 0);
+                impact.getWorld().playSound(impact, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.25f);
+                for (Entity nearby : target.getNearbyEntities(3.0, 2.0, 3.0)) {
+                    if (nearby instanceof LivingEntity living && living != shooter && living != target) {
+                        living.damage(2.0 + charge * 4.0, shooter);
+                        Vector push = living.getLocation().toVector().subtract(impact.toVector()).normalize()
+                                .multiply(0.55 + charge * 0.5);
+                        push.setY(0.3 + charge * 0.3);
+                        living.setVelocity(living.getVelocity().add(push));
+                    }
+                }
+            }
+        }
     }
 
     private void stopCharge(Player player) {
@@ -299,37 +367,6 @@ public final class GlizzyGunManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         cancelCharge(event.getPlayer(), false);
-    }
-
-    @EventHandler
-    public void onProjectileHit(ProjectileHitEvent event) {
-        if (!(event.getEntity() instanceof Snowball projectile)) return;
-        String variant = projectile.getPersistentDataContainer()
-                .get(projectileVariantKey, PersistentDataType.STRING);
-        if (variant == null || !(projectile.getShooter() instanceof Player shooter)) return;
-        double charge = projectile.getPersistentDataContainer()
-                .getOrDefault(projectileChargeKey, PersistentDataType.DOUBLE, 0.0);
-        double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
-
-        if (event.getHitEntity() instanceof LivingEntity target && target != shooter) {
-            applyVariantEffect(variant, shooter, target, target.getLocation(), power);
-            if (charge >= 0.75) {
-                Location impact = target.getLocation();
-                impact.getWorld().spawnParticle(Particle.EXPLOSION, impact, 1, 0.2, 0.2, 0.2, 0);
-                impact.getWorld().playSound(impact, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.25f);
-                for (var nearby : target.getNearbyEntities(3.0, 2.0, 3.0)) {
-                    if (nearby instanceof LivingEntity living && living != shooter && living != target) {
-                        living.damage(2.0 + charge * 4.0, shooter);
-                        Vector push = living.getLocation().toVector().subtract(impact.toVector()).normalize()
-                                .multiply(0.55 + charge * 0.5);
-                        push.setY(0.3 + charge * 0.3);
-                        living.setVelocity(living.getVelocity().add(push));
-                    }
-                }
-            }
-        } else if (event.getHitBlock() != null) {
-            applyImpactEffect(variant, shooter, projectile.getLocation(), power);
-        }
     }
 
     private void applyVariantEffect(String variant, Player shooter, LivingEntity target,

@@ -47,6 +47,7 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private GlizzyAbilityManager abilityManager;
     private GlizzyRpgExpansion rpgExpansion;
     private GlizzyGunManager gunManager;
+    private GlizzyForgeManager forgeManager;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzies 2.0";
     private static final String COLLECTION_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzy Compendium";
     private static final String RPG_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path";
@@ -107,6 +108,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(abilityManager, this);
         gunManager = new GlizzyGunManager(this);
         Bukkit.getPluginManager().registerEvents(gunManager, this);
+        forgeManager = new GlizzyForgeManager(this, rpgExpansion);
+        Bukkit.getPluginManager().registerEvents(forgeManager, this);
         registerRecipes();
         registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");

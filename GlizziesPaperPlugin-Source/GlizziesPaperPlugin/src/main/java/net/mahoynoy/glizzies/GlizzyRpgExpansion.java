@@ -126,7 +126,7 @@ public final class GlizzyRpgExpansion implements Listener {
         meta.setLore(List.of(ChatColor.GRAY + "Forged from " + NEW_NAMES[index] + ".",
                 ChatColor.GOLD + "Grillmaster's armor",
                 ChatColor.YELLOW + "Variant: " + NEW_NAMES[index],
-                ChatColor.GRAY + "Rank " + (index + 6) + " • Protection " + protection + " • Unbreaking V • Mending"));
+                ChatColor.GRAY + "Rank " + (index + 7) + " • Protection " + protection + " • Unbreaking V • Mending"));
         meta.setItemModel(new NamespacedKey("glizzies", variant + "_" + piece));
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, variant);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
@@ -161,7 +161,7 @@ public final class GlizzyRpgExpansion implements Listener {
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index]);
         meta.setLore(List.of(ChatColor.GRAY + descriptions[index],
-                ChatColor.GOLD + "POWER RANK " + (index + 6) + " / 10",
+                ChatColor.GOLD + "POWER RANK " + (index + 7) + " / 11",
                 ChatColor.YELLOW + "RPG Variant • " + variant.toUpperCase(Locale.ROOT),
                 ChatColor.GREEN + "Sneak + Right-click: " + abilityName(index + 6),
                 ChatColor.GRAY + "Eat normally for its food power."));

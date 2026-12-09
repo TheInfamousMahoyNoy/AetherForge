@@ -300,35 +300,7 @@ public void onJoin(PlayerJoinEvent e) {
 }
 
 
-    @EventHandler public void onEat(org.bukkit.event.player.PlayerItemConsumeEvent e) {
-        ItemStack item=e.getItem();
-        if (!item.hasItemMeta()) return;
-        String key=item.getItemMeta().getPersistentDataContainer().get(variantKey, PersistentDataType.STRING);
-        Variant v=key==null?null:Variant.byKey(key);
-        if (v==null) return;
-        Player p=e.getPlayer();
-        p.setFoodLevel(20); p.setSaturation(20f); p.setExhaustion(0f);
-        p.setHealth(p.getMaxHealth()); p.setAbsorptionAmount(20);
-        p.setFireTicks(0); p.setFreezeTicks(0); p.setRemainingAir(p.getMaximumAir());
-        int rank = v.ordinal() + 1;
-        double rankPower = 0.50 + (rank - 1) * 0.15;
-        int duration = (int) (20 * 60 * (1.0 + rankPower * 2.0));
-        int rankBonus = (rank - 1) / 4;
-        for (int i=0;i<v.effects.length;i++) {
-            PotionEffectType type=v.effects[i];
-            int amplifier = Math.min(4, v.levels[i] + rankBonus);
-            p.addPotionEffect(new PotionEffect(type, duration, amplifier, true, true, true));
-        }
-        if (v==Variant.ELECTRIC) p.getWorld().strikeLightningEffect(p.getLocation());
-        if (v==Variant.INFERNO) p.getWorld().createExplosion(p.getLocation(), 2.0f, false, false, p);
-        if (v==Variant.FROST) {
-            for (Entity entity : p.getNearbyEntities(5,5,5)) if (entity instanceof org.bukkit.entity.Monster) entity.setFreezeTicks(20*8);
-        }
-        if (v==Variant.COSMIC) p.setVelocity(p.getLocation().getDirection().multiply(1.2).setY(1.4));
-        p.sendTitle(ChatColor.GOLD + "GLIZZY FEAST", v.color + v.name + ChatColor.GRAY + " • Rank " + rank + "/11", 5, 35, 10);\n        p.sendMessage(ChatColor.GOLD + "✦ GLIZZY FEAST " + ChatColor.DARK_GRAY + "» " + v.color + v.name + ChatColor.GRAY + " • Rank " + rank + "/11 • Power " + String.format(Locale.US, "%.2fx", rankPower) + ".");
-    }
-
-    @EventHandler public void onMobKill(EntityDeathEvent e) {
+        @EventHandler public void onMobKill(EntityDeathEvent e) {
         Player p=e.getEntity().getKiller(); if (p==null) return;
         if (e.getEntityType()==EntityType.BLAZE && !unlocked(p,Variant.SPICY)) {
             int n=count(p,"blazes")+1; getConfig().set(path(p,"progress.blazes"),n);

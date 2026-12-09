@@ -378,7 +378,7 @@ private void fireChargedShot(Player player, int heldTicks) {
     private void applyGoldenToast(Location impact, Player shooter, LivingEntity directTarget) {
         impact.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, impact, 48, 0.8, 0.65, 0.8, 0.12);
         impact.getWorld().spawnParticle(Particle.END_ROD, impact, 36, 0.9, 0.75, 0.9, 0.08);
-        impact.getWorld().spawnParticle(Particle.FIREWORK, impact, 18, 0.7, 0.6, 0.7, 0.04);
+        impact.getWorld().spawnParticle(Particle.WAX_ON, impact, 18, 0.7, 0.6, 0.7, 0.04);
         impact.getWorld().playSound(impact, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.35f);
         for (Entity nearby : impact.getWorld().getNearbyEntities(impact, 4.0, 3.0, 4.0)) {
             if (!(nearby instanceof LivingEntity living) || living == shooter) continue;

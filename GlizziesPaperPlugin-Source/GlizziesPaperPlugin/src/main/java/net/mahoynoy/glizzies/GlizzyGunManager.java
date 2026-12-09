@@ -1,6 +1,8 @@
 package net.mahoynoy.glizzies;
 
 import net.kyori.adventure.text.Component;
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -70,13 +72,13 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private ItemStack createGun() {
-        ItemStack gun = new ItemStack(Material.CROSSBOW);
+        ItemStack gun = new ItemStack(Material.TRIDENT);
         ItemMeta meta = gun.getItemMeta();
         meta.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "GLIZZY GUN");
         meta.setLore(java.util.List.of(
                 ChatColor.GRAY + "A culinary weapon of questionable science.",
-                ChatColor.YELLOW + "Right-click once to begin charging.",
-                ChatColor.YELLOW + "Right-click again to unleash the shot.",
+                ChatColor.YELLOW + "Hold right-click to charge; release to fire.",
+                ChatColor.AQUA + "Longer charge = greater range and power.",
                 ChatColor.AQUA + "Up to 2.5x damage at full charge.",
                 ChatColor.DARK_GRAY + "Consumes one Glizzy per shot."
         ));
@@ -104,7 +106,7 @@ public final class GlizzyGunManager implements Listener {
     }
 
     private boolean isGun(ItemStack item) {
-        if (item == null || item.getType() != Material.CROSSBOW || !item.hasItemMeta()) return false;
+        if (item == null || item.getType() != Material.TRIDENT || !item.hasItemMeta()) return false;
         return "glizzy_gun".equals(item.getItemMeta().getPersistentDataContainer()
                 .get(kindKey, PersistentDataType.STRING));
     }
@@ -136,17 +138,14 @@ public final class GlizzyGunManager implements Listener {
 
         Player player = event.getPlayer();
         if (!isGun(event.getItem())) return;
-        event.setCancelled(true);
-        if (player.hasCooldown(Material.CROSSBOW)) return;
-
-        ChargeState active = charging.get(player.getUniqueId());
-        if (active != null) {
-            fireChargedShot(player, active);
+        if (player.hasCooldown(Material.TRIDENT)) {
+            event.setCancelled(true);
             return;
         }
 
-        ItemStack ammo = findAmmo(player);
-        if (ammo == null) {
+        if (charging.containsKey(player.getUniqueId())) return;
+        if (findAmmo(player) == null) {
+            event.setCancelled(true);
             player.sendMessage(ChatColor.RED + "Your Glizzy Gun is out of ammunition!");
             player.playSound(player.getLocation(), Sound.BLOCK_DISPENSER_FAIL, 0.7f, 0.8f);
             return;
@@ -157,7 +156,7 @@ public final class GlizzyGunManager implements Listener {
     private void beginCharge(Player player) {
         ChargeState state = new ChargeState();
         charging.put(player.getUniqueId(), state);
-        player.sendMessage(ChatColor.GOLD + "Glizzy Gun charging — right-click again to fire!");
+        player.sendMessage(ChatColor.GOLD + "Charging Glizzy Gun — release to fire!");
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.65f, 1.5f);
 
         state.task = new BukkitRunnable() {
@@ -185,7 +184,7 @@ public final class GlizzyGunManager implements Listener {
                 player.sendActionBar(Component.text(ChatColor.GOLD + "GLIZZY CHARGE " +
                         ChatColor.WHITE + bar + ChatColor.YELLOW + " " + Math.round(progress * 100) + "%"));
                 if (state.ticks >= MAX_CHARGE_TICKS) {
-                    player.sendActionBar(Component.text(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "FULLY CHARGED! RIGHT-CLICK TO FIRE"));
+                    player.sendActionBar(Component.text(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "FULLY CHARGED! RELEASE TO FIRE"));
                     player.getWorld().spawnParticle(Particle.FLASH, core, 1, 0, 0, 0, 0);
                 }
             }
@@ -193,7 +192,7 @@ public final class GlizzyGunManager implements Listener {
         state.task.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void fireChargedShot(Player player, ChargeState state) {
+    private void fireChargedShot(Player player, int heldTicks) {
         stopCharge(player);
         ItemStack ammo = findAmmo(player);
         if (ammo == null) {
@@ -201,7 +200,7 @@ public final class GlizzyGunManager implements Listener {
             return;
         }
 
-        double charge = Math.min(1.0, state.ticks / (double) MAX_CHARGE_TICKS);
+        double charge = Math.min(1.0, Math.max(0, heldTicks) / (double) MAX_CHARGE_TICKS);
         double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         String variant = getVariant(ammo);
         ItemStack projectileItem = ammo.clone();
@@ -210,20 +209,37 @@ public final class GlizzyGunManager implements Listener {
 
         Snowball projectile = player.launchProjectile(Snowball.class);
         projectile.setItem(projectileItem);
-        projectile.setVelocity(player.getEyeLocation().getDirection().normalize()
-                .multiply(1.7 + charge * 1.0));
+        projectile.setGravity(false);
+        double speed = 2.2 + charge * 2.8;
+        projectile.setVelocity(player.getEyeLocation().getDirection().normalize().multiply(speed));
         projectile.getPersistentDataContainer().set(projectileVariantKey, PersistentDataType.STRING, variant);
         projectile.getPersistentDataContainer().set(projectileChargeKey, PersistentDataType.DOUBLE, charge);
 
         startProjectileTrail(projectile, variant, charge);
-        player.setCooldown(Material.CROSSBOW, 8);
+        player.setCooldown(Material.TRIDENT, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
         player.getWorld().spawnParticle(Particle.FLASH, player.getEyeLocation().add(
                 player.getEyeLocation().getDirection().multiply(0.8)), 1);
         player.sendMessage(ChatColor.GOLD + "FIRED " + ChatColor.YELLOW + variant.toUpperCase(Locale.ROOT)
                 + ChatColor.GOLD + " GLIZZY — " + ChatColor.LIGHT_PURPLE
-                + Math.round(power * 100) + "% POWER!");
+                + Math.round(power * 100) + "% POWER, " + Math.round(speed * 10) / 10.0 + " SPEED!");
+    }
+
+    @EventHandler
+    public void onStopUsing(PlayerStopUsingItemEvent event) {
+        Player player = event.getPlayer();
+        if (!isGun(event.getItem())) return;
+        event.setCancelled(false);
+        fireChargedShot(player, event.getTicksHeldFor());
+    }
+
+    @EventHandler
+    public void onNativeTridentLaunch(PlayerLaunchProjectileEvent event) {
+        if (isGun(event.getItemStack())) {
+            event.setCancelled(true);
+            event.setShouldConsume(false);
+        }
     }
 
     private void startProjectileTrail(Snowball projectile, String variant, double charge) {

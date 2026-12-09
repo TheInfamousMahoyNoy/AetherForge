@@ -178,6 +178,7 @@ public final class GlizzyRpgExpansion implements Listener {
             case 7 -> "Plague Bloom";
             case 8 -> "Sanctuary";
             case 9 -> "Chrono Break";
+            case 10 -> "Grand Feast";
             default -> "Unknown";
         };
     }

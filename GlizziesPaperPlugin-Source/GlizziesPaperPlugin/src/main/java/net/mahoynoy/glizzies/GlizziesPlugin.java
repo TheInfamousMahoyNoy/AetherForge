@@ -45,7 +45,11 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey armorPieceKey;
     private GlizzyAbilityManager abilityManager;
     private GlizzyRpgExpansion rpgExpansion;
-    private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Glizzy Collection";
+    private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzies 2.0";
+    private static final String COLLECTION_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzy Compendium";
+    private static final String RPG_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path";
+    private static final String BOSSES_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "The Grillmaster's Bounty";
+    private static final String ABILITIES_TITLE = ChatColor.GOLD + "" + ChatColor.BOLD + "Glizzy Powers";
 
     private enum Variant {
         CLASSIC("classic", "Classic Glizzy", ChatColor.GOLD, Material.HONEY_BOTTLE,
@@ -364,28 +368,148 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         }
     }
 
+    private ItemStack menuItem(Material material, String name, List<String> lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
     private void openMenu(Player p) {
-        Inventory inv=Bukkit.createInventory(null,27,MENU_TITLE);
-        Variant[] variants=Variant.values();
-        int[] slots={10,11,12,14,15,16};
-        for(int i=0;i<variants.length;i++) {
-            Variant v=variants[i];
-            ItemStack icon=unlocked(p,v)?createGlizzy(v,1):new ItemStack(Material.GRAY_DYE);
-            ItemMeta m=icon.getItemMeta();
-            if(!unlocked(p,v)) { m.setDisplayName(ChatColor.RED+"??? "+v.name); m.setLore(List.of(ChatColor.GRAY+"Locked recipe",ChatColor.YELLOW+"Objective: "+v.objective)); }
-            else m.setLore(List.of(ChatColor.GREEN+"UNLOCKED",ChatColor.GRAY+v.description,ChatColor.YELLOW+"Crafting ingredient: "+v.ingredient));
-            icon.setItemMeta(m); inv.setItem(slots[i],icon);
+        Inventory inv = Bukkit.createInventory(null, 54, MENU_TITLE);
+        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 54; i++) inv.setItem(i, pane);
+        inv.setItem(4, menuItem(Material.COOKED_PORKCHOP, ChatColor.GOLD + "" + ChatColor.BOLD + "WELCOME, GRILLMASTER",
+                List.of(ChatColor.GRAY + "Ten legendary Glizzies. Four bosses. One legacy.",
+                        ChatColor.YELLOW + "Choose a page to continue your adventure.")));
+        inv.setItem(20, menuItem(Material.CHEST, ChatColor.GOLD + "" + ChatColor.BOLD + "Glizzy Compendium",
+                List.of(ChatColor.GRAY + "Browse all ten variants and their discoveries.",
+                        ChatColor.YELLOW + "Click to view collection")));
+        inv.setItem(22, menuItem(Material.EXPERIENCE_BOTTLE, ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path",
+                List.of(ChatColor.GRAY + "Your RPG level, XP, and progression.",
+                        ChatColor.YELLOW + "Click to view your progress")));
+        inv.setItem(24, menuItem(Material.NETHER_STAR, ChatColor.RED + "" + ChatColor.BOLD + "Boss Bounty",
+                List.of(ChatColor.GRAY + "Four bosses. Four guaranteed rare Glizzies.",
+                        ChatColor.YELLOW + "Click to view the hunt")));
+        inv.setItem(30, menuItem(Material.ENCHANTED_BOOK, ChatColor.AQUA + "" + ChatColor.BOLD + "Glizzy Powers",
+                List.of(ChatColor.GRAY + "Ability controls and mastery commands.",
+                        ChatColor.YELLOW + "Click to see ability help")));
+        inv.setItem(32, menuItem(Material.WRITTEN_BOOK, ChatColor.GREEN + "" + ChatColor.BOLD + "Quest Journal",
+                List.of(ChatColor.GRAY + "Review recipe unlock objectives.",
+                        ChatColor.YELLOW + "Click to view your journal")));
+        p.openInventory(inv);
+    }
+
+    private void openCollection(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, COLLECTION_TITLE);
+        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 54; i++) inv.setItem(i, pane);
+        inv.setItem(4, menuItem(Material.BOOK, ChatColor.GOLD + "" + ChatColor.BOLD + "THE GLIZZY COMPENDIUM",
+                List.of(ChatColor.GRAY + "The six classic recipes and four RPG relics.",
+                        ChatColor.YELLOW + "Classic recipes unlock through exploration and quests.",
+                        ChatColor.YELLOW + "RPG relics are earned from the boss hunt.")));
+        Variant[] variants = Variant.values();
+        int[] slots = {10, 11, 12, 14, 15, 16};
+        for (int i = 0; i < variants.length; i++) {
+            Variant v = variants[i];
+            boolean found = unlocked(p, v);
+            ItemStack icon = found ? createGlizzy(v, 1) : new ItemStack(Material.GRAY_DYE);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setDisplayName(found ? v.color + "" + ChatColor.BOLD + v.name : ChatColor.RED + "Undiscovered Recipe");
+            meta.setLore(found
+                    ? List.of(ChatColor.GREEN + "DISCOVERED", ChatColor.GRAY + v.description,
+                            ChatColor.YELLOW + "Recipe ingredient: " + v.ingredient,
+                            ChatColor.DARK_GRAY + "Armor can be forged from this Glizzy.")
+                    : List.of(ChatColor.RED + "NOT YET DISCOVERED", ChatColor.GRAY + v.description,
+                            ChatColor.YELLOW + "Objective: " + v.objective));
+            icon.setItemMeta(meta);
+            inv.setItem(slots[i], icon);
         }
-        ItemStack book=new ItemStack(Material.WRITTEN_BOOK); ItemMeta bm=book.getItemMeta();
-        bm.setDisplayName(ChatColor.GOLD+"The First Grillmaster's Journal");
-        bm.setLore(List.of(ChatColor.GRAY+"Long ago, the First Grillmaster",ChatColor.GRAY+"created six recipes from Glizzy Essence.",ChatColor.GRAY+"Their secrets were scattered.",ChatColor.YELLOW+"Find every recipe. Become the legend."));
-        book.setItemMeta(bm); inv.setItem(4,book);
+        String[] extra = {"shadow", "toxic", "holy", "ancient"};
+        Material[] extraIcons = {Material.ENDER_EYE, Material.SPIDER_EYE, Material.GOLDEN_APPLE, Material.ECHO_SHARD};
+        String[] extraLore = {"Umbral Drain", "Plague Bloom", "Sanctuary", "Chrono Break"};
+        for (int i = 0; i < extra.length; i++) {
+            ItemStack icon = rpgExpansion.createGlizzy(extra[i], 1);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setLore(List.of(ChatColor.LIGHT_PURPLE + "RPG RELIC",
+                    ChatColor.GRAY + "Ability: " + extraLore[i],
+                    ChatColor.YELLOW + "Boss reward variant"));
+            icon.setItemMeta(meta);
+            inv.setItem(28 + i, icon);
+        }
+        inv.setItem(49, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openRpgMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, RPG_TITLE);
+        int xp = getConfig().getInt(path(p, "rpg.xp"), 0);
+        int level = 1;
+        while (level < 50 && xp >= 100 * level * (level + 1) / 2) level++;
+        int next = level >= 50 ? xp : 100 * level * (level + 1) / 2;
+        inv.setItem(11, menuItem(Material.EXPERIENCE_BOTTLE, ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "Adventurer Level " + level + "/50",
+                List.of(ChatColor.GRAY + "Total RPG XP: " + xp,
+                        ChatColor.YELLOW + (level >= 50 ? "MAXIMUM LEVEL REACHED" : "Next level at " + next + " XP"),
+                        ChatColor.GREEN + "Earn XP from monsters, bosses, and abilities.")));
+        inv.setItem(13, menuItem(Material.GOLDEN_CHESTPLATE, ChatColor.GOLD + "" + ChatColor.BOLD + "Grillmaster's Training",
+                List.of(ChatColor.GRAY + "Levels increase your maximum health.",
+                        ChatColor.GRAY + "Every five levels improve your damage.",
+                        ChatColor.YELLOW + "Use Glizzy abilities to gain bonus XP.")));
+        inv.setItem(15, menuItem(Material.NETHER_STAR, ChatColor.RED + "" + ChatColor.BOLD + "Boss Hunt",
+                List.of(ChatColor.GRAY + "Defeat bosses to earn 250 RPG XP.",
+                        ChatColor.YELLOW + "Open the Boss Bounty page for details.")));
+        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openBossMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, BOSSES_TITLE);
+        String[] names = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
+        String[] rewards = {"Ancient Glizzy", "Holy Glizzy", "Toxic Glizzy", "Shadow Glizzy"};
+        Material[] icons = {Material.WITHER_SKELETON_SKULL, Material.ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
+        for (int i = 0; i < names.length; i++) {
+            inv.setItem(10 + i * 2, menuItem(icons[i], ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + names[i],
+                    List.of(ChatColor.GRAY + "Guaranteed reward: " + rewards[i],
+                            ChatColor.YELLOW + "Summon command: /glizzy boss summon " +
+                                    new String[]{"grillmaster", "frost_king", "infernal_chef", "void_devourer"}[i],
+                            ChatColor.DARK_GRAY + "Admin permission required to summon.")));
+        }
+        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
+        p.openInventory(inv);
+    }
+
+    private void openAbilitiesMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, ABILITIES_TITLE);
+        inv.setItem(10, menuItem(Material.BLAZE_POWDER, ChatColor.RED + "Classic Ability Set",
+                List.of(ChatColor.GRAY + "Sneak + right-click with a Glizzy to cast.",
+                        ChatColor.YELLOW + "Mastery: /glizzy mastery <variant>")));
+        inv.setItem(13, menuItem(Material.AMETHYST_SHARD, ChatColor.LIGHT_PURPLE + "RPG Ability Set",
+                List.of(ChatColor.GRAY + "Shadow, Toxic, Holy, and Ancient powers.",
+                        ChatColor.YELLOW + "Sneak + right-click with the matching Glizzy.")));
+        inv.setItem(16, menuItem(Material.EXPERIENCE_BOTTLE, ChatColor.GREEN + "Ability Progression",
+                List.of(ChatColor.GRAY + "Ability casts award RPG XP.",
+                        ChatColor.YELLOW + "View your RPG stats from the main menu.")));
+        inv.setItem(22, menuItem(Material.ARROW, ChatColor.YELLOW + "Back to Main Menu", List.of()));
         p.openInventory(inv);
     }
 
     @EventHandler public void onMenuClick(InventoryClickEvent e) {
-        if (!MENU_TITLE.equals(e.getView().getTitle())) return;
+        String title = e.getView().getTitle();
+        if (!List.of(MENU_TITLE, COLLECTION_TITLE, RPG_TITLE, BOSSES_TITLE, ABILITIES_TITLE).contains(title)) return;
         e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
+        int slot = e.getRawSlot();
+        if (title.equals(MENU_TITLE)) {
+            if (slot == 20) openCollection(p);
+            else if (slot == 22) openRpgMenu(p);
+            else if (slot == 24) openBossMenu(p);
+            else if (slot == 30) openAbilitiesMenu(p);
+            else if (slot == 32) { p.closeInventory(); p.performCommand("glizzy journal"); }
+        } else if (slot == 49 || slot == 22) {
+            if (!title.equals(MENU_TITLE)) openMenu(p);
+        }
     }
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {

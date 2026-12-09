@@ -2,7 +2,7 @@ name: Glizzies
 version: '${version}'
 main: net.mahoynoy.glizzies.GlizziesPlugin
 api-version: '26.3'
-description: Glizzies 2.0 — eleven ranked variants, RPG progression, boss hunts, the Forge, and the Glizzy Gun.
+description: Glizzies 2.0.2 — eleven ranked variants, RPG progression, boss hunts, the Forge, and the Glizzy Gun.
 author: MahoyNoy
 commands:
   glizzy:

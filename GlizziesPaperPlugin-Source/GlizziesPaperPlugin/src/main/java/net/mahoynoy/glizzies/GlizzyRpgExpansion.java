@@ -442,65 +442,7 @@ public final class GlizzyRpgExpansion implements Listener {
     }
 
     @EventHandler
-        public void castNewAbility(Player player, String variant, int level, double power) {
-        int index = indexOf(variant);
-        if (index < 0) return;
-        Location center = player.getLocation();
-        double multiplier = power;
-        switch (index) {
-            case 0 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 100 + level * 10, 0, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 100 + level * 10, 1, true, true, true));
-                for (Entity entity : player.getNearbyEntities(6, 4, 6)) if (entity instanceof Monster monster) monster.damage(5 * multiplier, player);
-                center.getWorld().spawnParticle(Particle.SOUL, center, 65, 2.5, 1, 2.5, 0.05);
-            }
-            case 1 -> {
-                int hit = 0;
-                for (Entity entity : player.getNearbyEntities(7, 5, 7)) if (entity instanceof Monster monster) {
-                    monster.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 140 + level * 10, 1, true, true, true));
-                    monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1, true, true, true));
-                    hit++;
-                }
-                center.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, center, 75, 3, 1, 3, 0.08);
-                player.sendMessage(ChatColor.GREEN + "Plague Bloom infected " + hit + " monsters.");
-            }
-            case 2 -> {
-                player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + 8 + level * 0.5));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 200 + level * 15, 1, true, true, true));
-                for (Entity entity : player.getNearbyEntities(8, 5, 8)) if (entity instanceof Player ally) {
-                    ally.setHealth(Math.min(ally.getMaxHealth(), ally.getHealth() + 6));
-                    ally.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 120, 1, true, true, true));
-                }
-                center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center.add(0, 1, 0), 45, 2, 1.5, 2, 0.1);
-            }
-            case 3 -> {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100 + level * 10, 2, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 100 + level * 10, 2, true, true, true));
-                for (Entity entity : player.getNearbyEntities(8, 5, 8)) if (entity instanceof Monster monster) {
-                    monster.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100 + level * 10, 3, true, true, true));
-                    monster.damage(4 * multiplier, player);
-                }
-                center.getWorld().spawnParticle(Particle.REVERSE_PORTAL, center, 85, 3, 1.5, 3, 0.2);
-            }
-            case 4 -> {
-                player.setHealth(Math.min(player.getMaxHealth(), player.getHealth() + Math.min(player.getMaxHealth() - player.getHealth(), 6 * power)));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 200 + level * 20, 2, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 200 + level * 20, 1, true, true, true));
-                player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 200 + level * 20, 1, true, true, true));
-                int hits = 0;
-                for (Entity entity : player.getNearbyEntities(12, 8, 12)) if (entity instanceof Monster monster) {
-                    monster.damage(10 * power, player);
-                    monster.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 100 + level * 10, 1, true, true, true));
-                    hits++;
-                }
-                center.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, center, 100, 3, 2, 3, 0.2);
-                center.getWorld().playSound(center, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.7f);
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "Grand Feast restored you and struck " + hits + " monsters.");
-            }
-        }
-    }
-
-    public void awardAbilityXp(Player player, int amount) {
+            public void awardAbilityXp(Player player, int amount) {
         awardXp(player, amount, "Glizzy ability use");
     }
 

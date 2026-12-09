@@ -36,6 +36,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -478,13 +479,27 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
         fillMenu(inv);
         String[] names = {"The Lost Grillmaster", "The Frost King", "The Infernal Chef", "The Void Devourer"};
         String[] rewards = {"Ancient Glizzy", "Holy Glizzy", "Toxic Glizzy", "Shadow Glizzy"};
+        String[] hunts = {
+                "Hunt Wither Skeletons in the Nether for a rare sigil.",
+                "Hunt Strays in snowy or icy Overworld biomes for a rare sigil.",
+                "Hunt Blazes or Piglin Brutes in the Nether for a rare sigil.",
+                "Hunt Endermen in the End for a rare sigil."
+        };
+        String[] activate = {
+                "Use the sigil on a solid Nether block.",
+                "Use the sigil on a solid block in a snowy biome.",
+                "Use the sigil on a solid Nether block.",
+                "Use the sigil on a solid block in the End."
+        };
         Material[] icons = {Material.WITHER_SKELETON_SKULL, Material.ICE, Material.BLAZE_POWDER, Material.ENDER_EYE};
         for (int i = 0; i < names.length; i++) {
-            inv.setItem(10 + i * 2, menuItem(icons[i], ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + names[i],
-                    List.of(ChatColor.GRAY + "Guaranteed reward: " + rewards[i],
-                            ChatColor.YELLOW + "Summon command: /glizzy boss summon " +
-                                    new String[]{"grillmaster", "frost_king", "infernal_chef", "void_devourer"}[i],
-                            ChatColor.DARK_GRAY + "Admin permission required to summon.")));
+            List<String> lore = new ArrayList<>(List.of(
+                    ChatColor.GRAY + "Guaranteed reward: " + rewards[i],
+                    ChatColor.YELLOW + hunts[i],
+                    ChatColor.AQUA + activate[i]));
+            if (p.hasPermission("glizzies.admin")) lore.add(ChatColor.DARK_GRAY + "Admin: /glizzy boss summon " +
+                    new String[]{"grillmaster", "frost_king", "infernal_chef", "void_devourer"}[i]);
+            inv.setItem(10 + i * 2, menuItem(icons[i], ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + names[i], lore));
         }
         addNavigation(inv);
         p.openInventory(inv);

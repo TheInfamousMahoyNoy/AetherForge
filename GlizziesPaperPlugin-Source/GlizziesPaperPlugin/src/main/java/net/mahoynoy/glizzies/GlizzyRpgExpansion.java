@@ -30,6 +30,10 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.util.Vector;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import net.kyori.adventure.key.Key;
+import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.List;
 import java.util.Locale;
@@ -97,12 +101,25 @@ public final class GlizzyRpgExpansion implements Listener {
         int index = indexOf(variant);
         ChatColor[] colors = {ChatColor.DARK_PURPLE, ChatColor.GREEN, ChatColor.GOLD, ChatColor.DARK_AQUA};
         meta.setDisplayName(colors[index] + "" + ChatColor.BOLD + NEW_NAMES[index] + " " + piece);
-        meta.setLore(List.of(ChatColor.GRAY + "Forged from " + NEW_NAMES[index] + ".", ChatColor.GOLD + "Glizzy armor"));
+        meta.setLore(List.of(ChatColor.GRAY + "Forged from " + NEW_NAMES[index] + ".",
+                ChatColor.GOLD + "Grillmaster's armor",
+                ChatColor.YELLOW + "Variant: " + NEW_NAMES[index],
+                ChatColor.GRAY + "Protection VI • Unbreaking V • Mending"));
+        meta.setItemModel(new NamespacedKey("glizzies", variant + "_" + piece));
         meta.getPersistentDataContainer().set(variantKey, PersistentDataType.STRING, variant);
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, "armor");
-        meta.addEnchant(Enchantment.PROTECTION, 4, true);
-        meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+        meta.addEnchant(Enchantment.PROTECTION, 6, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 5, true);
+        meta.addEnchant(Enchantment.MENDING, 1, true);
+        EquipmentSlot armorSlot = switch (piece) {
+            case "helmet" -> EquipmentSlot.HEAD;
+            case "chestplate" -> EquipmentSlot.CHEST;
+            case "leggings" -> EquipmentSlot.LEGS;
+            default -> EquipmentSlot.FEET;
+        };
         item.setItemMeta(meta);
+        item.setData(DataComponentTypes.EQUIPPABLE,
+                Equippable.equippable(armorSlot).assetId(Key.key("glizzies", variant)).build());
         return item;
     }
 
@@ -259,7 +276,16 @@ public final class GlizzyRpgExpansion implements Listener {
 
     @EventHandler
     public void onRpgJoin(PlayerJoinEvent event) {
-        applyLevelStats(event.getPlayer(), playerLevel(event.getPlayer()));
+        Player player = event.getPlayer();
+        applyLevelStats(player, playerLevel(player));
+
+        // Make all RPG Glizzy and matching armor recipes visible in the recipe book.
+        for (String variant : NEW_VARIANTS) {
+            player.discoverRecipe(new NamespacedKey(plugin, "recipe_" + variant));
+            for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) {
+                player.discoverRecipe(new NamespacedKey(plugin, "armor_" + variant + "_" + piece));
+            }
+        }
     }
 
     @EventHandler

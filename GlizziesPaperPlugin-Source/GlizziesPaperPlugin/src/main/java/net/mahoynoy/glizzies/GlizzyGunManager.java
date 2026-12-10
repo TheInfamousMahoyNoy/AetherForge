@@ -384,7 +384,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             case "relish" -> target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, (int) (100 * power), 0, true, true, true));
             case "hot_sauce" -> {
                 target.setFireTicks(Math.max(target.getFireTicks(), (int) (120 * power)));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, (int) (50 * power), 0, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (50 * power), 0, true, true, true));
                 target.damage(2.5 * power, shooter);
             }
         }
@@ -465,7 +465,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             case "frost" -> {
                 target.damage(2.0 * power, shooter);
                 target.setFreezeTicks(Math.max(target.getFreezeTicks(), (int) (160 * power)));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (100 * power), 3, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESSNESS, (int) (100 * power), 3, true, true, true));
                 location.getWorld().spawnParticle(Particle.SNOWFLAKE, location, 30, 0.4, 0.4, 0.4, 0.03);
             }
             case "electric" -> {
@@ -509,7 +509,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             }
             case "ancient" -> {
                 target.damage(4.0 * power, shooter);
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (100 * power), 4, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESSNESS, (int) (100 * power), 4, true, true, true));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, (int) (100 * power), 1, true, true, true));
                 location.getWorld().spawnParticle(Particle.ENCHANT, location, 30, 0.4, 0.4, 0.4, 0.5);
             }
@@ -517,7 +517,7 @@ private void fireChargedShot(Player player, int heldTicks) {
                 target.damage(14.0 * power, shooter);
                 target.setFireTicks(Math.max(target.getFireTicks(), (int) (100 * power)));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, (int) (100 * power), 1, true, true, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) (60 * power), 2, true, true, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESSNESS, (int) (60 * power), 2, true, true, true));
                 location.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, location, 36, 0.5, 0.5, 0.5, 0.08);
                 location.getWorld().spawnParticle(Particle.FLAME, location, 30, 0.4, 0.4, 0.4, 0.05);
                 if (power >= 2.0) {

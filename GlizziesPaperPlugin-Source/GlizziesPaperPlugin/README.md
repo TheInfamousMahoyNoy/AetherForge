@@ -1,4 +1,4 @@
-# AetherForge Glizzies 2.1.0 — Paper 26.3
+# Glizzies 2.0.3 — Paper 26.3
 
 Adds six craftable, edible hotdog variants with custom textures and wildly overpowered buffs.
 
@@ -176,15 +176,3 @@ Shot damage and effect duration scale with charge, up to 2.5× at full charge. P
 Commands:
 - `/glizzy gun` — gives an admin a Glizzy Gun for testing.
 - Crafting the recipe is available in the recipe book once discovered through crafting.
-
-
-## 2.1.0 — Contracts, co-op and player utilities
-
-- Daily rotating contracts: defeat hostile mobs, craft Glizzies, or cast abilities. Claim RPG XP and a Forge Token with `/glizzy quest claim`.
-- Party synergy: players within 10 blocks holding different Glizzy variants receive a short Strength and Resistance buff.
-- Glizzy Vault: `/glizzy stash` opens a persistent 54-slot personal stash.
-- Loadout presets: `/glizzy loadout save <name>` and `/glizzy loadout load <name>` save and restore inventory layouts.
-- Condiment coatings: `/glizzy coat <ketchup|mustard|relish|hot_sauce>` consumes Red Dye, Yellow Dye, Slime Ball, or Blaze Powder and marks the next Glizzy Gun round.
-- `/glizzy systems` lists the new commands.
-
-Player systems data is stored in the existing plugin configuration so upgrades retain the established player data path. Daily contract rotation uses UTC dates.

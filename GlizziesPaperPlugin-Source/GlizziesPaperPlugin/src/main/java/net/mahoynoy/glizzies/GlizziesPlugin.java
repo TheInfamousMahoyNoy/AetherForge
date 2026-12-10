@@ -48,7 +48,6 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private GlizzyRpgExpansion rpgExpansion;
     private GlizzyGunManager gunManager;
     private GlizzyForgeManager forgeManager;
-    private GlizzySystemsManager systemsManager;
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzies 2.0";
     private static final String COLLECTION_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzy Compendium";
     private static final String RPG_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path";
@@ -111,14 +110,12 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(gunManager, this);
         forgeManager = new GlizzyForgeManager(this, rpgExpansion);
         Bukkit.getPluginManager().registerEvents(forgeManager, this);
-        systemsManager = new GlizzySystemsManager(this);
-        Bukkit.getPluginManager().registerEvents(systemsManager, this);
         registerRecipes();
         registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");
     }
 
-    @Override public void onDisable() { if (systemsManager != null) systemsManager.shutdown(); saveConfig(); }
+    @Override public void onDisable() { saveConfig(); }
 
     private String path(Player p, String key) { return "players." + p.getUniqueId() + "." + key; }
     private boolean unlocked(Player p, Variant v) { return v == Variant.CLASSIC || getConfig().getBoolean(path(p, "unlocked." + v.key), false); }
@@ -590,7 +587,6 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage("This command is for players."); return true; }
-        if (systemsManager.handleCommand(p, args)) return true;
         if (gunManager.handleCommand(p, args)) return true;
         if (rpgExpansion.handleCommand(p, args)) return true;
         if (abilityManager.handleCommand(p, args)) return true;

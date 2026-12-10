@@ -188,3 +188,6 @@ Commands:
 - `/glizzy systems` lists the new commands.
 
 Player systems data is stored in the existing plugin configuration so upgrades retain the established player data path. Daily contract rotation uses UTC dates.
+
+
+Build note: condiment slow effects use the Paper API `PotionEffectType.SLOWNESS` constant.

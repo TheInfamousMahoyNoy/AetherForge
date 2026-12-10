@@ -1,0 +1,6 @@
+# MiniMessage-ready defaults for AetherForge Glizzies 2.1.0
+prefix: "<gold><bold>GLIZZIES</bold></gold> <dark_gray>»</dark_gray> "
+quest-complete: "<green>Daily contract complete! Use /glizzy quest claim."
+quest-incomplete: "<red>Your daily contract is not complete yet."
+party-synergy: "<light_purple>✦ PARTY SYNERGY — Complementary Glizzies"
+forge-token: "<light_purple><bold>Glizzy Forge Token</bold></light_purple>"

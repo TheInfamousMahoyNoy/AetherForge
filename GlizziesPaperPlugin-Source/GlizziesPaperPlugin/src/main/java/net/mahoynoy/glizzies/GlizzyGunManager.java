@@ -55,6 +55,7 @@ public final class GlizzyGunManager implements Listener {
     private final NamespacedKey variantKey;
     private final NamespacedKey kindKey;
     private final NamespacedKey gunRecipeKey;
+    private final NamespacedKey coatingKey;
     private final Map<UUID, ChargeState> charging = new HashMap<>();
 
     private static final class ChargeState {
@@ -68,6 +69,7 @@ public final class GlizzyGunManager implements Listener {
         this.variantKey = new NamespacedKey(plugin, "variant");
         this.kindKey = new NamespacedKey(plugin, "item_kind");
         this.gunRecipeKey = new NamespacedKey(plugin, "glizzy_gun");
+        this.coatingKey = new NamespacedKey(plugin, "gun_coating");
         registerRecipe();
     }
 
@@ -219,6 +221,7 @@ private void fireChargedShot(Player player, int heldTicks) {
         double charge = Math.min(1.0, Math.max(0, ticks) / (double) MAX_CHARGE_TICKS);
         double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         String variant = getVariant(ammo);
+        String coating = ammo.getItemMeta().getPersistentDataContainer().get(coatingKey, PersistentDataType.STRING);
         ItemStack projectileItem = ammo.clone();
         projectileItem.setAmount(1);
         ammo.setAmount(ammo.getAmount() - 1);
@@ -237,7 +240,7 @@ private void fireChargedShot(Player player, int heldTicks) {
             display.setViewRange(1.5f);
             display.setRotation(player.getLocation().getYaw(), player.getLocation().getPitch());
         });
-        startGlizzyFlight(projectile, player, velocity, variant, charge);
+        startGlizzyFlight(projectile, player, velocity, variant, charge, coating);
         player.setCooldown(Material.SPYGLASS, 8);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH,
                 0.9f + (float) charge * 0.5f, 1.6f - (float) charge * 0.5f);
@@ -257,7 +260,7 @@ private void fireChargedShot(Player player, int heldTicks) {
 
 
     private void startGlizzyFlight(ItemDisplay display, Player shooter, Vector initialVelocity,
-                                   String variant, double charge) {
+                                   String variant, double charge, String coating) {
         new BukkitRunnable() {
             private int age;
             private Location current = display.getLocation();
@@ -289,7 +292,7 @@ private void fireChargedShot(Player player, int heldTicks) {
 
                 if (hitEntity && entityDistance <= blockDistance) {
                     Location impact = entityHit.getHitPosition().toLocation(display.getWorld());
-                    handleGlizzyImpact(variant, shooter, (LivingEntity) entityHit.getHitEntity(), impact, charge);
+                    handleGlizzyImpact(variant, shooter, (LivingEntity) entityHit.getHitEntity(), impact, charge, coating);
                     display.remove();
                     cancel();
                     return;
@@ -297,6 +300,7 @@ private void fireChargedShot(Player player, int heldTicks) {
                 if (hitBlock) {
                     Location impact = blockHit.getHitPosition().toLocation(display.getWorld());
                     applyImpactEffect(variant, shooter, impact, 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge);
+                    applyCoatingVisual(coating, impact);
                     if (charge >= PERFECT_CHARGE_THRESHOLD) applyGoldenToast(impact, shooter, null);
                     display.remove();
                     cancel();
@@ -321,6 +325,13 @@ private void fireChargedShot(Player player, int heldTicks) {
                     case "super_bratwurst" -> Particle.TOTEM_OF_UNDYING;
                     default -> Particle.CRIT;
                 };
+                if (coating != null) trail = switch (coating) {
+                    case "ketchup" -> Particle.DUST;
+                    case "mustard" -> Particle.WAX_ON;
+                    case "relish" -> Particle.SPORE_BLOSSOM_AIR;
+                    case "hot_sauce" -> Particle.FLAME;
+                    default -> trail;
+                };
                 display.getWorld().spawnParticle(trail, current, 2 + (int) (charge * 7),
                         0.08, 0.08, 0.08, 0.015 + charge * 0.04);
                 if (charge >= PERFECT_CHARGE_THRESHOLD) {
@@ -335,10 +346,11 @@ private void fireChargedShot(Player player, int heldTicks) {
     }
 
     private void handleGlizzyImpact(String variant, Player shooter, LivingEntity target,
-                                    Location impact, double charge) {
+                                    Location impact, double charge, String coating) {
         double power = 1.0 + (MAX_POWER_MULTIPLIER - 1.0) * charge;
         if (target != shooter) {
             applyVariantEffect(variant, shooter, target, impact, power);
+            applyCoatingEffect(coating, shooter, target, impact, power);
             if (charge >= PERFECT_CHARGE_THRESHOLD) applyGoldenToast(impact, shooter, target);
             if (charge >= 0.75) {
                 impact.getWorld().spawnParticle(Particle.EXPLOSION, impact, 1, 0.2, 0.2, 0.2, 0);
@@ -353,6 +365,40 @@ private void fireChargedShot(Player player, int heldTicks) {
                     }
                 }
             }
+        }
+    }
+
+    private void applyCoatingEffect(String coating, Player shooter, LivingEntity target, Location impact, double power) {
+        if (coating == null) return;
+        switch (coating) {
+            case "ketchup" -> {
+                target.setFireTicks(Math.max(target.getFireTicks(), (int) (60 * power)));
+                target.damage(1.5 * power, shooter);
+            }
+            case "mustard" -> {
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, (int) (80 * power), 0, true, true, true));
+                Vector push = target.getLocation().toVector().subtract(shooter.getLocation().toVector()).normalize().multiply(0.8 * power);
+                push.setY(0.25 * power);
+                target.setVelocity(target.getVelocity().add(push));
+            }
+            case "relish" -> target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, (int) (100 * power), 0, true, true, true));
+            case "hot_sauce" -> {
+                target.setFireTicks(Math.max(target.getFireTicks(), (int) (120 * power)));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, (int) (50 * power), 0, true, true, true));
+                target.damage(2.5 * power, shooter);
+            }
+        }
+        applyCoatingVisual(coating, impact);
+        impact.getWorld().playSound(impact, Sound.BLOCK_BREWING_STAND_BREW, 0.7f, 1.0f + (float) power * 0.2f);
+    }
+
+    private void applyCoatingVisual(String coating, Location impact) {
+        if (coating == null) return;
+        switch (coating) {
+            case "ketchup" -> impact.getWorld().spawnParticle(Particle.DUST, impact, 18, 0.25, 0.25, 0.25, 0.0);
+            case "mustard" -> impact.getWorld().spawnParticle(Particle.WAX_ON, impact, 18, 0.25, 0.25, 0.25, 0.02);
+            case "relish" -> impact.getWorld().spawnParticle(Particle.SPORE_BLOSSOM_AIR, impact, 22, 0.3, 0.3, 0.3, 0.03);
+            case "hot_sauce" -> impact.getWorld().spawnParticle(Particle.FLAME, impact, 28, 0.3, 0.3, 0.3, 0.05);
         }
     }
 

@@ -59,7 +59,6 @@ public final class GlizzyGunManager implements Listener {
 
     private static final class ChargeState {
         int ticks;
-        int notRaisedTicks;
         BukkitRunnable task;
     }
 
@@ -158,7 +157,7 @@ private void beginCharge(Player player) {
         if (charging.containsKey(player.getUniqueId())) return;
         ChargeState state = new ChargeState();
         charging.put(player.getUniqueId(), state);
-        player.sendMessage(ChatColor.GOLD + "Charging Glizzy Gun — release to fire!");
+        player.sendMessage(ChatColor.GOLD + "Charging Glizzy Gun — hold, then release to fire!");
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.65f, 1.5f);
 
         state.task = new BukkitRunnable() {
@@ -172,16 +171,9 @@ private void beginCharge(Player player) {
                     cancelCharge(player, false);
                     return;
                 }
-                if (!player.isHandRaised()) {
-                    // Give the server a few ticks to enter the bow draw state after right-click.
-                    if (state.ticks > 0) {
-                        fireChargedShot(player, state.ticks);
-                    } else if (++state.notRaisedTicks > 3) {
-                        cancelCharge(player, false);
-                    }
-                    return;
-                }
-                state.notRaisedTicks = 0;
+                // Track charge time independently of the vanilla hand-raised flag.
+                // Geyser/Bedrock does not always expose that flag consistently, but the
+                // actual release is handled by PlayerStopUsingItemEvent below.
                 state.ticks = Math.min(MAX_CHARGE_TICKS, state.ticks + 1);
                 double progress = state.ticks / (double) MAX_CHARGE_TICKS;
                 if (state.ticks % 10 == 0) {

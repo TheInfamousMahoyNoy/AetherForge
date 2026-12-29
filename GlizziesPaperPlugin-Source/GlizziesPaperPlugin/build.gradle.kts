@@ -3,7 +3,11 @@ plugins {
 }
 
 group = "net.mahoynoy"
-version = "1.0.0"
+version = "2.0.3"
+
+base {
+    archivesName.set("Glizzies")
+}
 
 repositories {
     mavenCentral()

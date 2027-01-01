@@ -4,6 +4,7 @@ main: net.mahoynoy.glizzies.GlizziesPlugin
 api-version: '26.3'
 description: Glizzies 2.1.0 — eleven ranked variants, RPG progression, daily contracts, party synergy, loadouts, vault, and the Glizzy Gun.
 author: MahoyNoy
+softdepend: [Vault, PhysicalCurrency]
 commands:
   glizzy:
     description: Glizzies collection, abilities, RPG progression, bosses, Forge, and Glizzy Gun.

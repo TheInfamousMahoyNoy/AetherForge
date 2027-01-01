@@ -7,6 +7,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -34,11 +35,15 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.plugin.java.JavaPlugin;
+import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault.economy.EconomyResponse;
 
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Map;
+import java.util.HashMap;
 
 public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private NamespacedKey variantKey;
@@ -49,6 +54,8 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
     private GlizzyGunManager gunManager;
     private GlizzyForgeManager forgeManager;
     private GlizzySystemsManager systemsManager;
+    private Economy shopEconomy;
+    private final Map<UUID, Long> shopInteractionTimestamps = new HashMap<>();
     private static final String MENU_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzies 2.0";
     private static final String COLLECTION_TITLE = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Glizzy Compendium";
     private static final String RPG_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Grillmaster's Path";
@@ -102,7 +109,11 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         kindKey = new NamespacedKey(this, "item_kind");
         armorPieceKey = new NamespacedKey(this, "armor_piece");
         saveDefaultConfig();
+        var economyRegistration = Bukkit.getServicesManager().getRegistration(Economy.class);
+        shopEconomy = economyRegistration == null ? null : economyRegistration.getProvider();
+        if (shopEconomy == null) getLogger().warning("Vault economy not found. Glizzies shop purchases will be disabled until Vault and PhysicalCurrency are available.");
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getScheduler().runTaskTimer(this, this::pollGlizzyShopInteractions, 1L, 1L);
         rpgExpansion = new GlizzyRpgExpansion(this);
         Bukkit.getPluginManager().registerEvents(rpgExpansion, this);
         abilityManager = new GlizzyAbilityManager(this, rpgExpansion);
@@ -116,6 +127,61 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
         registerRecipes();
         registerAdvancements();
         getLogger().info("The Lost Grillmaster's recipes are ready.");
+    }
+
+
+    /**
+     * Handles the six datapack shop hitboxes. Datapack functions cannot dispatch
+     * Bukkit plugin commands, so purchases are charged through Vault directly.
+     */
+    private void pollGlizzyShopInteractions() {
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (!(entity instanceof Interaction interaction)) continue;
+                String variantTag = interaction.getScoreboardTags().stream()
+                        .filter(tag -> tag.startsWith("glizzy_click_"))
+                        .findFirst().orElse(null);
+                if (variantTag == null) continue;
+
+                Interaction.PreviousInteraction attack = interaction.getLastAttack();
+                Interaction.PreviousInteraction use = interaction.getLastInteraction();
+                Interaction.PreviousInteraction latest = attack;
+                if (use != null && (latest == null || use.getTimestamp() >= latest.getTimestamp())) latest = use;
+                if (latest == null) continue;
+
+                long timestamp = latest.getTimestamp();
+                long timestampMillis = timestamp < 1_000_000_000_000L ? timestamp * 1000L : timestamp;
+                Long previous = shopInteractionTimestamps.putIfAbsent(interaction.getUniqueId(), timestamp);
+                if (previous != null) {
+                    if (timestamp <= previous) continue;
+                    shopInteractionTimestamps.put(interaction.getUniqueId(), timestamp);
+                } else if (System.currentTimeMillis() - timestampMillis > 2500L) {
+                    // Ignore old clicks already recorded before this plugin started polling.
+                    continue;
+                }
+
+                Player buyer = Bukkit.getPlayer(latest.getPlayer().getUniqueId());
+                if (buyer == null) continue;
+                String variantKeyName = variantTag.substring("glizzy_click_".length());
+                Variant variant = Variant.byKey(variantKeyName);
+                if (variant == null) continue;
+
+                if (shopEconomy == null) {
+                    buyer.sendMessage(ChatColor.RED + "The Glizzies shop is temporarily unavailable. Please contact staff.");
+                    continue;
+                }
+
+                EconomyResponse payment = shopEconomy.withdrawPlayer(buyer, 100.0);
+                if (!payment.transactionSuccess()) {
+                    buyer.sendMessage(ChatColor.RED + "Insufficient funds! You need 1 Gold Coin.");
+                    continue;
+                }
+
+                Map<Integer, ItemStack> leftovers = buyer.getInventory().addItem(createGlizzy(variant, 1));
+                leftovers.values().forEach(item -> buyer.getWorld().dropItemNaturally(buyer.getLocation(), item));
+                buyer.sendMessage(ChatColor.GREEN + "Purchased " + variant.name + ChatColor.GREEN + " for 1 Gold Coin!");
+            }
+        }
     }
 
     @Override public void onDisable() { if (systemsManager != null) systemsManager.shutdown(); saveConfig(); }

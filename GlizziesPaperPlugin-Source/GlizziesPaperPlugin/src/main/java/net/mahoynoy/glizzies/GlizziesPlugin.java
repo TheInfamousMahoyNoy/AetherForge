@@ -131,40 +131,58 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
 
 
     /**
-     * Handles the six datapack shop hitboxes. Datapack functions cannot dispatch
-     * Bukkit plugin commands, so purchases are charged through Vault directly.
+     * Handles the six Glizzies shop hitboxes. Each hitbox has a unique tag:
+     * glizzy_click_<variant> (legacy/current datapack) or glizzy_shop_<variant>.
+     * Purchases are charged through Vault so PhysicalCurrency remains the economy provider.
      */
     private void pollGlizzyShopInteractions() {
+        // Vault providers can register after this plugin enables; retry until one is available.
+        if (shopEconomy == null) {
+            var registration = Bukkit.getServicesManager().getRegistration(Economy.class);
+            if (registration != null) shopEconomy = registration.getProvider();
+        }
+
+        long now = System.currentTimeMillis();
         for (World world : Bukkit.getWorlds()) {
             for (Entity entity : world.getEntities()) {
                 if (!(entity instanceof Interaction interaction)) continue;
-                String variantTag = interaction.getScoreboardTags().stream()
-                        .filter(tag -> tag.startsWith("glizzy_click_"))
-                        .findFirst().orElse(null);
-                if (variantTag == null) continue;
+
+                String variantKeyName = null;
+                for (String tag : interaction.getScoreboardTags()) {
+                    if (tag.startsWith("glizzy_click_")) {
+                        variantKeyName = tag.substring("glizzy_click_".length());
+                        break;
+                    }
+                    if (tag.startsWith("glizzy_shop_")) {
+                        variantKeyName = tag.substring("glizzy_shop_".length());
+                        break;
+                    }
+                }
+                if (variantKeyName == null) continue;
+
+                Variant variant = Variant.byKey(variantKeyName);
+                if (variant == null) continue;
 
                 Interaction.PreviousInteraction attack = interaction.getLastAttack();
                 Interaction.PreviousInteraction use = interaction.getLastInteraction();
                 Interaction.PreviousInteraction latest = attack;
-                if (use != null && (latest == null || use.getTimestamp() >= latest.getTimestamp())) latest = use;
-                if (latest == null) continue;
+                if (use != null && (latest == null || use.getTimestamp() >= latest.getTimestamp())) {
+                    latest = use;
+                }
+                if (latest == null || latest.getPlayer() == null) continue;
 
                 long timestamp = latest.getTimestamp();
-                long timestampMillis = timestamp < 1_000_000_000_000L ? timestamp * 1000L : timestamp;
-                Long previous = shopInteractionTimestamps.putIfAbsent(interaction.getUniqueId(), timestamp);
-                if (previous != null) {
-                    if (timestamp <= previous) continue;
-                    shopInteractionTimestamps.put(interaction.getUniqueId(), timestamp);
-                } else if (System.currentTimeMillis() - timestampMillis > 2500L) {
-                    // Ignore old clicks already recorded before this plugin started polling.
-                    continue;
-                }
+                Long previous = shopInteractionTimestamps.get(interaction.getUniqueId());
+                if (previous != null && timestamp <= previous) continue;
+                shopInteractionTimestamps.put(interaction.getUniqueId(), timestamp);
+
+                long timestampMillis = timestamp < 1_000_000_000_000L
+                        ? timestamp * 1000L : timestamp;
+                // Ignore interactions that were already present before this poller observed them.
+                if (now - timestampMillis > 2500L || timestampMillis - now > 2500L) continue;
 
                 Player buyer = Bukkit.getPlayer(latest.getPlayer().getUniqueId());
-                if (buyer == null) continue;
-                String variantKeyName = variantTag.substring("glizzy_click_".length());
-                Variant variant = Variant.byKey(variantKeyName);
-                if (variant == null) continue;
+                if (buyer == null || !buyer.isOnline()) continue;
 
                 if (shopEconomy == null) {
                     buyer.sendMessage(ChatColor.RED + "The Glizzies shop is temporarily unavailable. Please contact staff.");
@@ -177,10 +195,18 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
                     continue;
                 }
 
-                Map<Integer, ItemStack> leftovers = buyer.getInventory().addItem(createGlizzy(variant, 1));
-                leftovers.values().forEach(item -> buyer.getWorld().dropItemNaturally(buyer.getLocation(), item));
-                buyer.sendMessage(ChatColor.GREEN + "Purchased " + variant.name + ChatColor.GREEN + " for 1 Gold Coin!");
+                ItemStack purchase = createGlizzy(variant, 1);
+                Map<Integer, ItemStack> leftovers = buyer.getInventory().addItem(purchase);
+                leftovers.values().forEach(item ->
+                        buyer.getWorld().dropItemNaturally(buyer.getLocation(), item));
+                buyer.sendMessage(ChatColor.GREEN + "Purchased " + variant.name
+                        + ChatColor.GREEN + " for 1 Gold Coin!");
             }
+        }
+
+        // Prevent the interaction timestamp cache from growing forever when shop entities are replaced.
+        if (shopInteractionTimestamps.size() > 256) {
+            shopInteractionTimestamps.keySet().removeIf(id -> Bukkit.getEntity(id) == null);
         }
     }
 

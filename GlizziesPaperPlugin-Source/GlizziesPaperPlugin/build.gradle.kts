@@ -17,7 +17,10 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.258-stable")
-    compileOnly("com.github.MilkBowl:VaultAPI:1.7")
+    // Paper already provides Bukkit; exclude VaultAPI's obsolete Bukkit 1.13 dependency.
+    compileOnly("com.github.MilkBowl:VaultAPI:1.7") {
+        exclude(group = "org.bukkit", module = "bukkit")
+    }
 }
 
 java {

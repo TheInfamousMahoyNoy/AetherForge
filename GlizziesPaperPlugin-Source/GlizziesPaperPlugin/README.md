@@ -41,7 +41,7 @@ Toppings:
 
 - `/glizzy` — gives one Classic Glizzy.
 - `/glizzy <variant> [amount]` — gives you a chosen variant.
-- `/glizzy give <player> <variant> [amount]` — gives a chosen variant to an online player.
+- `/glizzy give <target> <variant> [amount]` — gives a chosen variant to one or more online players. Targets accept player names and selectors such as `@s`, `@a`, `@p`, and `@r` (only players receive items).
 
 Valid variants: `classic`, `spicy`, `frost`, `electric`, `inferno`, `cosmic`.
 

@@ -681,7 +681,66 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
     }
 
     @Override public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String label, String[] args) {
-        if (!(sender instanceof Player p)) { sender.sendMessage("This command is for players."); return true; }
+        // Admin grants accept a player name or any Bukkit entity selector (@s, @a, @p, @r, @e).
+        // Only Player matches receive items; non-player entities are ignored.
+        if (args.length > 0 && args[0].equalsIgnoreCase("give")) {
+            if (!sender.hasPermission("glizzies.admin")) {
+                sender.sendMessage(ChatColor.RED + "You need glizzies.admin.");
+                return true;
+            }
+            if (args.length < 3) {
+                sender.sendMessage(ChatColor.YELLOW + "Usage: /glizzy give <target> <variant> [amount]");
+                return true;
+            }
+            Variant variant = Variant.byKey(args[2]);
+            if (variant == null) {
+                sender.sendMessage(ChatColor.RED + "Unknown variant: " + args[2]);
+                return true;
+            }
+            int amount = 1;
+            if (args.length > 3) {
+                try {
+                    amount = Integer.parseInt(args[3]);
+                    if (amount < 1 || amount > 64) throw new NumberFormatException();
+                } catch (NumberFormatException ex) {
+                    sender.sendMessage(ChatColor.RED + "Amount must be between 1 and 64.");
+                    return true;
+                }
+            }
+
+            List<Player> targets = new ArrayList<>();
+            String targetArg = args[1];
+            if (targetArg.startsWith("@")) {
+                try {
+                    for (Entity selected : Bukkit.selectEntities(sender, targetArg)) {
+                        if (selected instanceof Player target && !targets.contains(target)) targets.add(target);
+                    }
+                } catch (IllegalArgumentException ex) {
+                    sender.sendMessage(ChatColor.RED + "Invalid selector: " + targetArg);
+                    return true;
+                }
+            } else {
+                Player target = Bukkit.getPlayerExact(targetArg);
+                if (target != null) targets.add(target);
+            }
+
+            if (targets.isEmpty()) {
+                sender.sendMessage(ChatColor.RED + "No online players matched " + targetArg + ".");
+                return true;
+            }
+            for (Player target : targets) {
+                Map<Integer, ItemStack> leftovers = target.getInventory().addItem(createGlizzy(variant, amount));
+                leftovers.values().forEach(item -> target.getWorld().dropItemNaturally(target.getLocation(), item));
+                target.sendMessage(ChatColor.GREEN + "You received " + amount + " " + variant.name + ".");
+            }
+            sender.sendMessage(ChatColor.GREEN + "Gave " + amount + " " + variant.name + " to " + targets.size() + " player(s).");
+            return true;
+        }
+
+        if (!(sender instanceof Player p)) {
+            sender.sendMessage(ChatColor.RED + "Only players can use this command.");
+            return true;
+        }
         if (systemsManager.handleCommand(p, args)) return true;
         if (gunManager.handleCommand(p, args)) return true;
         if (rpgExpansion.handleCommand(p, args)) return true;
@@ -693,13 +752,7 @@ public void onAdvancement(PlayerAdvancementDoneEvent e) {
             p.sendMessage(ChatColor.YELLOW+"Blazes: "+count(p,"blazes")+"/5 | Magma Cubes: "+count(p,"magma")+"/10");
             return true;
         }
-        if (args[0].equalsIgnoreCase("give")) {
-            if (!p.hasPermission("glizzies.admin")) { p.sendMessage(ChatColor.RED+"You need glizzies.admin."); return true; }
-            if(args.length<2) { p.sendMessage(ChatColor.YELLOW+"Usage: /glizzy give <variant> [amount]"); return true; }
-            Variant v=Variant.byKey(args[1]); if(v==null) { p.sendMessage(ChatColor.RED+"Unknown variant."); return true; }
-            int amount=1; if(args.length>2) try { amount=Math.max(1,Math.min(64,Integer.parseInt(args[2]))); } catch(NumberFormatException ex) { p.sendMessage(ChatColor.RED+"Invalid amount."); return true; }
-            p.getInventory().addItem(createGlizzy(v,amount)); return true;
-        }
-        p.sendMessage(ChatColor.YELLOW+"Usage: /glizzy [menu|journal|abilities|mastery <variant>|give <variant> [amount]]"); return true;
+        p.sendMessage(ChatColor.YELLOW+"Usage: /glizzy [menu|journal|abilities|mastery <variant>|give <target> <variant> [amount]]");
+        return true;
     }
 }

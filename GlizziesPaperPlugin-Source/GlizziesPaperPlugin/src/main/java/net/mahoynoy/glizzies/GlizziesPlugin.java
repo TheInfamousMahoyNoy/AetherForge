@@ -189,15 +189,15 @@ public final class GlizziesPlugin extends JavaPlugin implements Listener {
                     continue;
                 }
 
-                // Require a balance strictly greater than 100 before charging.
-                // The withdrawal response is still checked in case the balance changes
-                // between the check and the transaction.
-                if (shopEconomy.getBalance(buyer) <= 100.0) {
-                    buyer.sendMessage(ChatColor.RED + "Insufficient funds! You need more than 100 to purchase a Glizzy.");
+                // Check the live Vault balance, then let Vault perform the actual withdrawal.
+                // A player with exactly 100 can afford the purchase.
+                final double price = 100.0;
+                if (shopEconomy.getBalance(buyer) < price) {
+                    buyer.sendMessage(ChatColor.RED + "Insufficient funds! You need 100 to purchase a Glizzy.");
                     continue;
                 }
 
-                EconomyResponse payment = shopEconomy.withdrawPlayer(buyer, 100.0);
+                EconomyResponse payment = shopEconomy.withdrawPlayer(buyer, price);
                 if (!payment.transactionSuccess()) {
                     buyer.sendMessage(ChatColor.RED + "Insufficient funds! The 100 payment could not be completed.");
                     continue;
